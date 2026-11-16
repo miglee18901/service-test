@@ -277,6 +277,23 @@ configure `app.batch-execution.log-directory` to change the location.
 
 See [screenshot correspondence and reconstruction limits](docs/batch-screenshot-parity.md).
 
+## Cell import API
+
+`POST /api/cell_info_imports` accepts multipart `sessionId`, `files`,
+`insertOption` and `numOfThread`. It reads uploads into grouped `List<byte[]>`
+in the controller and returns HTTP 204 without waiting for processing. The plain
+`@Async` method processes each group sequentially, passing the same session ID
+to every file's `@Transactional` service call. The principal comes from the
+Spring Security context through the `SecurityUtils` compatibility adapter.
+`GET /api/progress?sessionId=...` directly calls `CellInfoService.getPercentStatus`
+and returns `{aliveStatus, percent, message}`. LOAD returns its raw stage counter
+(normally 0 to 4); ROLLBACK computes a percentage. This reproduces the supplied
+screenshots, including shared-session resets and removal when the counter is 4.
+
+The file/filter/log flow follows the supplied screenshots. Cell database
+operations remain explicit mocks because the original repositories and loaders
+are unavailable. See [screenshot correspondence, examples and reconstruction limits](docs/cell-import-api.md).
+
 ## Scheduler behavior
 
 - A cron job is registered only when it has at least one enabled `cronjob_execution` mapping.
