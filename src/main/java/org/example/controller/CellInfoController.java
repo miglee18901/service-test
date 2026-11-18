@@ -37,6 +37,9 @@ public class CellInfoController {
         if (numOfThread < 1) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Number of thread invalid!");
         }
+        if (multipartFiles.length == 0) {
+            return ResponseEntity.badRequest().body("At least one file is required");
+        }
 
         int workerCount = Math.min(numOfThread, multipartFiles.length);
         List<List<byte[]>> contentGroups = new ArrayList<>();
@@ -53,6 +56,7 @@ public class CellInfoController {
             nameGroups.get(groupIndex).add(multipartFiles[i].getOriginalFilename());
         }
 
+        cellInfoService.startFileProgress(sessionId, multipartFiles.length);
         for (int i = 0; i < workerCount; i++) {
             cellInfoServiceAsync.executeLoadCellData(sessionId, nameGroups.get(i), contentGroups.get(i),
                     insertOption, principal, domainId);

@@ -1,66 +1,100 @@
-# Cell import: screenshot transcription
+# Cell import API
 
-All fourteen images in the conversation were opened again: ten applicable code
-images, three earlier code versions and the upload-error screenshot. The latest
-screenshots supersede the earlier single-file async signature and the original
-per-file loop in the controller. The upload-error image is diagnostic evidence,
-not an additional implementation to reproduce.
+## Upload and workers
 
-## Source correspondence
+`POST /api/cell_info_imports` accepts multipart parameters `sessionId`, `files`,
+`insertOption` and `numOfThread`. The controller reads all uploaded bytes, divides
+files round-robin into `min(numOfThread, fileCount)` groups, initializes progress
+once, then dispatches one async call per group. It returns HTTP 204 without
+waiting for file processing. Invalid thread counts and empty file arrays return
+HTTP 400. The principal comes from Spring Security; the domain uses the existing
+mock compatibility utility.
 
-| Screenshot | Method / behavior restored |
-| --- | --- |
-| `pasted-image-10712.png` | Controller `importCellAndExecutes`: four request parameters, `SecurityUtils` / `OCSUtils`, invalid-thread response, round-robin byte/name groups, one async call per group, HTTP 204 |
-| `pasted-image-11134.png` | Plain `@Async`, six-argument `void executeLoadCellData`, only a sequential loop forwarding the same session ID |
-| `pasted-image-1749.png` | Plain `@Transactional`, initial session-map reset, null-principal/domain flags, path concatenation, create/write raw file, line count, reset progress total to 4 |
-| `pasted-image-14412.png` | Session metadata save/find, FileReader filtering, pipe-delimited fields, numeric GeoNetZone check, allowed-zone lookup, per-file deduplication |
-| `pasted-image-11440.png` | Invalid-row collection, first progress increment, empty-data return, intermediate FileWriter output, second increment, infile-mode choice |
-| `pasted-image-14465.png` | Local-infile loader or fallback reading **original `fileContent` bytes**, entity batch creation, inner catch that only logs |
-| `pasted-image-13046.png` | Third increment, invalid-row log file, end-time metadata save, fourth increment, disabled catalog reload, outer catch that logs and terminates progress |
-| `pasted-image-5976.png` | Mutable `executedRecords = executedRecords + totalExecutedRecord`; map put uses the same object |
-| `pasted-image-14920.png` | `getPercentStatus`: metadata fallback without an end-time check, inactive response, raw LOAD counter, remove at exactly 4, ROLLBACK integer percentage and remove at 100 |
-| `pasted-image-6272.png` | `GET /progress` directly returns `cellInfoService.getPercentStatus(sessionId)` |
+Each async worker processes its files sequentially. It calls the transactional
+loader for each file and increments progress in `finally`, after the call has
+returned or thrown. Exceptions escaping the loader are logged and the worker
+continues with the next file. Early returns and failed files also count as
+finished processing attempts.
 
-IDE inlay hints such as `executedRecords:`, `totalRecords:` and `aliveStatus:`
-are parameter labels, not Java source. Formatting and imports are adapted to
-the existing `org.example` project. The logger variable is `log`, following the
-existing class convention; logger calls and their argument behavior are retained.
+## Progress based only on finished files
 
-## Necessary compilation correction and unseen code
+Progress uses the existing `sessionMap<String, ProgressInfo>`:
 
-The `updateCountPercentage` screenshot declares `progressInfo` inside the `if`
-block but shows `sessionMap.put(sessionId, progressInfo)` outside it. That exact
-text does not compile. Only that `put` was moved into the same `if` block. The
-read, mutable addition, and put remain the screenshot's original operations;
-there is no atomic replacement or synchronization around the increment.
+- `executedRecords`: number of finished files.
+- `totalRecords`: total uploaded files.
+- `processType`: `LOAD`.
 
-The `getPercentStatus` image ends immediately after the final `else {`.
-A neutral `return new PercentStatusDto(true, 0, null)` completes that unseen
-branch so the method compiles. No unseen branch is presented as original code.
+There is no additional map or progress subtype. There are no per-stage increments,
+per-file counter resets or `updateCountPercentage` method. The loader does not
+initialize or increment progress. Calling it directly requires the caller to
+initialize the total and count completion, as the controller and async worker do.
 
-The source for the helpers, backing map declaration, constructor, real entities,
-repositories, constants, authentication utility and SQL was not provided:
+`GET /api/progress?sessionId=...` returns:
 
-- `MockCellImportGateway` supplies in-memory session metadata, allowed zones and
-  logging-only save/load methods. **No cell data is inserted into MySQL**.
-- `getListZone` delegates to the mock allowed zones (`1,2,3` by default).
-- The local mock `GEO_NET_ZONE_OPTION` value is `2`; the original numeric value
-  was not shown. Other values take the ZoneData branch.
-- The mock `generateLineData` returns `cell|timestamp|zoneId|domainId`; the real
-  SQL/input format must be supplied separately.
-- `countLinesOld` uses a UTF-8 line stream. Its original implementation was not shown.
-- `terminateSessionInfoStatus` updates the session flags and uses the visible
-  `TerminateMessage` constant names as messages; original message text was not shown.
-- `ProgressInfo` exposes the public fields used in the images, including
-  `processType`. Its enum defines the visible `LOAD` and `ROLLBACK` values.
-- The backing map remains `ConcurrentHashMap`, whose declaration was not shown.
-  The mutable field updates in the visible methods remain unprotected.
-- `SecurityUtils.getCurrentUserLogin` is a compatibility adapter over the Spring
-  Security context. `OCSUtils.getDomain` delegates to this project's existing
-  mock `SecurityUtil.getDomainId()` (1). The original utility implementations
-  were not provided. The controller no longer takes an invented `X-User` header.
+```json
+{ "aliveStatus": true, "percent": 66, "message": null }
+```
 
-## APIs
+For imports, `percent = completedFiles * 100 / totalFiles`, using integer division.
+The example is 2 finished files out of 3. Updates and reads synchronize on the
+session's `ProgressInfo` object, so workers cannot lose increments.
+
+100 means all files finished their processing attempts. `aliveStatus` and
+`message` signal failure independently of the counter:
+
+| Case | aliveStatus | message |
+| --- | --- | --- |
+| Initialized / processing with no reported error | true | null |
+| All files finished | false | existing error message, or null |
+| Session missing or already closed | false | null |
+| Empty file | false | EMPTY_DATA |
+| Outer loader exception or exception escaping the transactional call | false | INTERNAL_SERVER_ERROR |
+| Missing principal or domain | false | null (an existing error message is retained) |
+
+`terminateSessionInfoStatus` sets `active=true`, `aliveStatus=false` and the
+provided message under the same session lock used for counting and polling.
+Successful files never reset error fields. Reaching 100% also sets
+`aliveStatus=false`, even when processing finished without errors. Later reported errors replace the
+message; a missing principal/domain does not clear an earlier message. A result
+may therefore be `percent=100, aliveStatus=false, message=EMPTY_DATA`.
+As in the original loader, its inner batch-save catch only logs and does not
+change the two fields. Invalid records collected in an output log also retain
+the original behavior. A single file finishing or creating session metadata
+cannot mark the whole upload complete.
+
+Polling retains import counters while files are still processing. Once all files
+have finished, the next poll captures the final percentage and failure fields,
+removes that session from `sessionMap`, and returns the captured result. This
+also closes completed sessions containing failed files. The frontend should save
+the final response and stop polling when it receives 100%; aliveStatus is false
+for that final response. Subsequent polls return percent 0, aliveStatus false,
+message null and never query metadata.
+If no final poll occurs, the entry stays in memory; there is no TTL or persistent
+aggregate progress. Use a fresh session ID for each upload, especially overlapping uploads.
+LOAD and ROLLBACK polling share the guarded ratio calculation (0..100) and
+completion handling; zero totals return 0 without dividing by zero.
+
+## Counting logs
+
+INFO logs provide filenames and ordered counter totals:
+
+```text
+Cell import started: sessionId=cell-import-001 completedFiles=0/3
+Cell import file finished: sessionId=cell-import-001 file=a.txt completedFiles=1/3
+Cell import file finished: sessionId=cell-import-001 file=b.txt completedFiles=2/3
+Cell import file finished: sessionId=cell-import-001 file=c.txt completedFiles=3/3
+Cell import finished: sessionId=cell-import-001 completedFiles=3/3
+```
+
+The final progress poll also logs `Cell import session closed` with the session
+ID, file totals, aliveStatus and message when it removes the entry.
+
+Finish lines are emitted under the counter lock. Escaping per-file exceptions
+also log the session ID, filename and stack trace. Empty data and missing
+principal/domain are logged and update the failure fields above. Completion is
+still counted only by the worker.
+
+## Example
 
 ```bash
 curl -X POST 'http://localhost:8080/api/cell_info_imports' \
@@ -73,63 +107,35 @@ curl -X POST 'http://localhost:8080/api/cell_info_imports' \
 curl 'http://localhost:8080/api/progress?sessionId=cell-import-001'
 ```
 
-The upload returns 204 with no body after all bytes are read and async groups
-are submitted. Its only explicit controller validation is `numOfThread < 1`,
-returning 400 with `Number of thread invalid!`. Spring still enforces required
-request parameters and configured multipart upload limits. The principal must
-already be present in Spring Security's context to run the load; this repository
-does not add an authentication/login flow as part of the screenshot adaptation.
+## Loader behavior and configuration
 
-The progress response has this shape:
+The file/filter/load/log flow follows the supplied screenshots. Database helpers
+remain explicit mocks in `MockCellImportGateway`: no real cell data is inserted.
+The mock GeoNetZone option is 2. The fallback loader still reads original bytes,
+while local-infile mode uses the filtered intermediate file. Inner batch-save
+exceptions are logged by the existing loader. Shared session metadata and output
+log filenames remain unchanged; duplicate input names can collide.
 
-```json
-{ "aliveStatus": true, "percent": 2, "message": null }
-```
+Each file saves its own metadata entity and retains the entity returned by
+`save()` for subsequent updates. Do not query a single entity by the shared
+`sessionId` after saving: a real database can contain multiple metadata rows for
+one upload and throw `NonUniqueResultException`. Polling reads only `sessionMap`;
+it does not perform a single-result metadata query. The mock gateway still keeps
+only the latest metadata per session, so it is not a substitute for persistence
+integration tests. A regression test makes single-result lookup throw and checks
+that ten files finish by updating their own saved entities without calling it.
 
-LOAD uses the raw stage counter (normally 0..4), with no clamping. ROLLBACK uses
-`executedRecords * 100 / totalRecords`, with the screenshot's integer arithmetic.
-Missing map entries return 4 for existing LOAD metadata, 100 for other existing
-metadata, or 0 when no metadata is found. No `endTime` check is added.
+Configuration:
 
-## Behavior intentionally retained from the images
+- `app.cell-import.input-directory`: `target/cell-import/input/` by default.
+- `app.cell-import.output-directory`: `target/cell-import/output/` by default.
+- `app.cell-import.local-infile-active`: `false` by default.
+- `app.cell-import.mock-zone-ids`: `1,2,3` by default.
 
-All files receive the **same** `sessionId`. Each file replaces that session's
-progress twice, and polling removes it when its LOAD counter is exactly 4.
-There is no parent/child session model, aggregate progress, progress TTL,
-admission gate, application-level job/thread/byte limits, completion callback,
-custom async exception handler, or detailed progress endpoint.
+The existing task executor handles async groups. Uploaded artifacts are not
+automatically deleted.
 
-Consequently, the old shared-session progress can reset or race across files;
-4 does not prove that every file has finished or that a transaction committed.
-The fallback loader reads original bytes rather than the filtered intermediate
-file. Its inner catch only logs, so a batch-save error can still be followed by
-increments to 4. These behaviors are retained to match the explicit request for
-the same code; they are not represented as fixes to the original progress flow.
-
-The raw and intermediate filenames use the original basename and shared session
-ID, and the invalid-row log filename uses only that session ID. Duplicate names
-can collide. The visible methods retain FileReader/FileWriter platform-default
-encoding and do not add cleanup, path guards, transaction rollback markers,
-division-by-zero guards or overflow guards.
-
-## Configuration and verification
-
-The existing default `taskExecutor` executes the plain `@Async` method. Configure
-its pool through the existing Spring task-execution properties if needed.
-`numOfThread` limits group tasks for one request, not the executor's global size.
-
-Mock helper configuration:
-
-- `app.cell-import.input-directory` defaults to `target/cell-import/input/`.
-- `app.cell-import.output-directory` defaults to `target/cell-import/output/`.
-- `app.cell-import.local-infile-active` defaults to `false`.
-- `app.cell-import.mock-zone-ids` defaults to `1,2,3`.
-
-Input/output directory strings receive a trailing separator in the constructor,
-whose original code was not shown. Uploaded artifacts are not automatically deleted.
-
-The focused tests characterize screenshot behavior: round-robin grouping,
-three actual async groups for ten files, response before completion, same session
-forwarding, progress removal/fallback, mutable updates, swallowed inner errors,
-raw-byte fallback, local-infile filtering and unguarded rollback arithmetic.
-They do not assert the aggregate/commit-aware behavior from the superseded design.
+Tests cover grouping, async response timing, file completion including failures
+and early returns, retaining the same map entry across files, no increments
+inside the loader, repeated polling, session isolation, and concurrent counts
+with ordered logs reaching the expected final total.

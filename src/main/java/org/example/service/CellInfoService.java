@@ -40,7 +40,9 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
-/** Visible methods transcribed from the supplied screenshots; unavailable OCS dependencies are mocked. */
+/**
+ * Visible methods transcribed from the supplied screenshots; unavailable OCS dependencies are mocked.
+ */
 @Service
 public class CellInfoService {
     private static final Logger log = LoggerFactory.getLogger(CellInfoService.class);
@@ -68,18 +70,30 @@ public class CellInfoService {
         this.localInfileActive = localInfileActive;
     }
 
+    public void startFileProgress(String sessionId, int totalFiles) {
+        if (totalFiles < 1) throw new IllegalArgumentException("At least one file is required");
+        sessionMap.put(sessionId, new ProgressInfo(0, totalFiles, true, CellSessionInfoActionType.LOAD, true, null));
+        log.info("Cell import started: sessionId={} completedFiles=0/{}", sessionId, totalFiles);
+    }
+
+    public void completeFile(String sessionId, String fileName) {
+        ProgressInfo progress = sessionMap.get(sessionId);
+        if (progress == null || progress.processType != CellSessionInfoActionType.LOAD) return;
+        synchronized (progress) {
+            progress.executedRecords++;
+            log.info("Cell import file finished: sessionId={} file={} completedFiles={}/{}", sessionId, fileName, progress.executedRecords, progress.totalRecords);
+            if (progress.executedRecords == progress.totalRecords) {
+                log.info("Cell import finished: sessionId={} completedFiles={}/{}", sessionId, progress.executedRecords, progress.totalRecords);
+            }
+        }
+    }
+
     @Transactional
     public void executeLoadCellData(String sessionId, String originalFileName, byte[] fileContent,
                                     Integer insertOption, Integer domainId, String principal) {
-        sessionMap.put(sessionId, new ProgressInfo(0, 0, false, CellSessionInfoActionType.LOAD, true, null));
-        log.debug("put sessionMap: ", sessionMap);
         if (principal == null || domainId == null) {
-            if (sessionMap.containsKey(sessionId)) {
-                ProgressInfo progressInfo = sessionMap.get(sessionId);
-                progressInfo.active = true;
-                progressInfo.aliveStatus = false;
-                sessionMap.put(sessionId, progressInfo);
-            }
+            log.warn("Cell import file skipped: sessionId={} file={} missing principal or domainId", sessionId, originalFileName);
+            terminateSessionInfoStatus(sessionId, null);
             return;
         }
         try {
@@ -102,7 +116,6 @@ public class CellInfoService {
             }
 
             recordNumber = countLinesOld(directoryInput + fileNameInput);
-            sessionMap.put(sessionId, new ProgressInfo(0, 4, true, CellSessionInfoActionType.LOAD, true, null));
 
             Timestamp currentTimeStamp = Timestamp.valueOf(LocalDateTime.now());
 
@@ -116,9 +129,8 @@ public class CellInfoService {
             cellSessionInfo.setInsertOption(insertOption);
             cellSessionInfo.setActionType(CellSessionInfoActionType.LOAD);
 
-            cellSessionInfoRepository.save(cellSessionInfo);
-
-            CellSessionInfo currentCellSessionInfo = cellSessionInfoRepository.findBySessionId(sessionId);
+            // Multiple files share the progress sessionId; update this file's saved entity.
+            CellSessionInfo currentCellSessionInfo = cellSessionInfoRepository.save(cellSessionInfo);
             StringBuilder sb = new StringBuilder();
             Set<String> uniquePhoneNumbers = new HashSet<>();
             List<String> filteredData = new ArrayList<>();
@@ -150,7 +162,6 @@ public class CellInfoService {
                     }
                 }
             }
-            updateCountPercentage(1, sessionId);
             // check empty data
             if (filteredData.size() == 0 && sb.length() == 0) {
                 terminateSessionInfoStatus(sessionId, TerminateMessage.EMPTY_DATA);
@@ -168,7 +179,6 @@ public class CellInfoService {
                     writer.newLine();
                 }
             }
-            updateCountPercentage(1, sessionId);
             // load data infile
             File f = new File(fileTmpPath);
             log.debug("LOAD DATA LOCAL IN FILE: exist={} canRead={} length={}", f.exists(), f.canRead(), f.length());
@@ -215,7 +225,6 @@ public class CellInfoService {
                 }
             }
 
-            updateCountPercentage(1, sessionId);
 
             if (invalidRecord == 0) {
                 log.info("----------------------------- Execute load cell successfully without exception !!! -----------------------------");
@@ -235,7 +244,6 @@ public class CellInfoService {
             }
             currentCellSessionInfo.setEndTime(Timestamp.valueOf(LocalDateTime.now()));
             cellSessionInfoRepository.save(currentCellSessionInfo);
-            updateCountPercentage(1, sessionId);
             // Send request to productCatalog Server| 20260414 Hapt request off
             // productCatalogService.reloadListPolicy(insertOption);// 1- ReloadZone ; 2- ReloadGeoNetZone
         } catch (Exception ex) {
@@ -244,71 +252,39 @@ public class CellInfoService {
         }
     }
 
-    private void updateCountPercentage(int totalExecutedRecord, String sessionId) {
-        if (sessionMap.containsKey(sessionId)) {
-            ProgressInfo progressInfo = sessionMap.get(sessionId);
-            progressInfo.executedRecords = progressInfo.executedRecords + totalExecutedRecord;
-            sessionMap.put(sessionId, progressInfo);
-        }
-    }
-
     public PercentStatusDto getPercentStatus(String sessionId) {
-        log.debug("progress sessionMap: ", sessionMap);
-        log.debug("progress sessionId: ", sessionId);
-        if (!sessionMap.containsKey(sessionId)) {
-            CellSessionInfo cellSessionInfo = cellSessionInfoRepository.findBySessionId(sessionId);
-            log.debug("progress cellSessionInfo: ", cellSessionInfo);
-            if (cellSessionInfo != null) {
-                if (cellSessionInfo.getActionType() == CellSessionInfoActionType.LOAD) {
-                    return new PercentStatusDto(true, 4, null);
-                } else {
-                    return new PercentStatusDto(true, 100, null);
+        ProgressInfo progress = sessionMap.get(sessionId);
+        if (progress == null) {
+            return new PercentStatusDto(false, 0, null);
+        }
+        synchronized (progress) {
+            if (!progress.active) return new PercentStatusDto(false, 0, progress.message);
+
+            int percent = progress.totalRecords > 0
+                    ? (int) Math.min(100L, Math.max(0L, (long) progress.executedRecords * 100 / progress.totalRecords)) : 0;
+            boolean completed = progress.totalRecords > 0 && progress.executedRecords >= progress.totalRecords;
+            if (completed) {
+                progress.aliveStatus = false;
+                if (sessionMap.remove(sessionId, progress)) {
+                    log.info("Cell import session closed: sessionId={} completedFiles={}/{} aliveStatus={} message={}",
+                            sessionId, progress.executedRecords, progress.totalRecords, progress.aliveStatus, progress.message);
                 }
             }
-            return new PercentStatusDto(true, 0, null);
-        }
-        // Map contain sessionId
-        log.debug("progress get sessionId: ", sessionMap.get(sessionId));
-        if (!sessionMap.get(sessionId).active) return new PercentStatusDto(true, 0, null);
-        if (sessionMap.get(sessionId).processType == CellSessionInfoActionType.LOAD) {
-            int percent = sessionMap.get(sessionId).executedRecords;
-            String message = sessionMap.get(sessionId).message;
-            boolean aliveStatus = sessionMap.get(sessionId).aliveStatus;
-            if (sessionMap.get(sessionId).executedRecords == 4) {
-                sessionMap.remove(sessionId);
-            }
-
-            log.debug("sessionMap: ", sessionMap);
-            log.debug("aliveStatus: ", aliveStatus);
-            log.debug("percent: ", percent);
-            return new PercentStatusDto(aliveStatus, percent, message);
-        } else if (sessionMap.get(sessionId).processType == CellSessionInfoActionType.ROLLBACK) {
-            int percent = sessionMap.get(sessionId).executedRecords * 100 / sessionMap.get(sessionId).totalRecords;
-            String message = sessionMap.get(sessionId).message;
-            boolean aliveStatus = sessionMap.get(sessionId).aliveStatus;
-            if (percent == 100) {
-                sessionMap.remove(sessionId);
-            }
-
-            log.debug("sessionMap: ", sessionMap);
-            log.debug("aliveStatus: ", aliveStatus, percent);
-            log.debug("percent: ", percent);
-            return new PercentStatusDto(aliveStatus, percent, message);
-        } else {
-            // The screenshot ends at this else; this neutral return completes the Java method.
-            return new PercentStatusDto(true, 0, null);
+            return new PercentStatusDto(progress.aliveStatus, percent, progress.message);
         }
     }
 
     // Supporting helpers below were not supplied in the screenshots.
-    private void terminateSessionInfoStatus(String sessionId, TerminateMessage message) {
-        if (sessionMap.containsKey(sessionId)) {
-            ProgressInfo progressInfo = sessionMap.get(sessionId);
-            progressInfo.active = true;
-            progressInfo.aliveStatus = false;
-            progressInfo.message = message.name();
-            sessionMap.put(sessionId, progressInfo);
+    public void terminateSessionInfoStatus(String sessionId, TerminateMessage message) {
+        ProgressInfo progress = sessionMap.get(sessionId);
+        if (progress != null) {
+            synchronized (progress) {
+                progress.active = true;
+                progress.aliveStatus = false;
+                if (message != null) progress.message = message.name();
+            }
         }
+        log.warn("Cell import file terminated: sessionId={} reason={}", sessionId, message);
     }
 
     private Set<Long> getListZone(Integer insertOption) {

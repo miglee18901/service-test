@@ -286,9 +286,23 @@ in the controller and returns HTTP 204 without waiting for processing. The plain
 to every file's `@Transactional` service call. The principal comes from the
 Spring Security context through the `SecurityUtils` compatibility adapter.
 `GET /api/progress?sessionId=...` directly calls `CellInfoService.getPercentStatus`
-and returns `{aliveStatus, percent, message}`. LOAD returns its raw stage counter
-(normally 0 to 4); ROLLBACK computes a percentage. This reproduces the supplied
-screenshots, including shared-session resets and removal when the counter is 4.
+and returns `{aliveStatus, percent, message}`. Upload progress is the percentage
+of finished files: `completedFiles * 100 / totalFiles`. Each finished attempt
+uses the existing `sessionMap` / `ProgressInfo` counters (no additional map) and
+counts once, including failures and early returns; workers continue to the next
+file after errors. INFO logs include session ID, filename and `completedFiles=x/y`,
+plus a final total. The first poll after all files finish returns the final result
+and removes the session from memory. Save that response and stop polling at 100%;
+later polls return 0 without querying metadata. Use a new session ID for each upload.
+Import progress only counts files;
+the loader no longer resets counters or increments progress at internal stages.
+`aliveStatus` and `message` retain failure signaling: empty files report
+`false/EMPTY_DATA`, outer or escaping exceptions report `false/INTERNAL_SERVER_ERROR`,
+and missing principal/domain reports `false` without adding a message. Later
+successful files do not clear reported errors; failed files still count as finished.
+At 100%, `aliveStatus` is always `false`, including successful completion; the
+final error message is preserved. Missing or closed sessions also return
+`aliveStatus=false`, with percent 0 and no message.
 
 The file/filter/log flow follows the supplied screenshots. Cell database
 operations remain explicit mocks because the original repositories and loaders

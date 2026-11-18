@@ -2,6 +2,7 @@ package org.example.service;
 
 import org.example.controller.CellInfoController;
 import org.example.dao.PercentStatusDto;
+import org.example.constants.TerminateMessage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -71,6 +72,10 @@ class CellImportApiTest {
         ArgumentCaptor<List<byte[]>> contents = ArgumentCaptor.forClass((Class) List.class);
         verify(async, times(3)).executeLoadCellData(eq("same-session"), names.capture(), contents.capture(),
                 eq(1), eq("operator"), eq(1));
+        InOrder dispatchOrder = inOrder(service, async);
+        dispatchOrder.verify(service).startFileProgress("same-session", 10);
+        dispatchOrder.verify(async, times(3)).executeLoadCellData(eq("same-session"), anyList(), anyList(),
+                eq(1), eq("operator"), eq(1));
         assertEquals(Arrays.asList("f0.txt", "f3.txt", "f6.txt", "f9.txt"), names.getAllValues().get(0));
         assertEquals(Arrays.asList("f1.txt", "f4.txt", "f7.txt"), names.getAllValues().get(1));
         assertEquals(Arrays.asList("f2.txt", "f5.txt", "f8.txt"), names.getAllValues().get(2));
@@ -83,6 +88,7 @@ class CellImportApiTest {
                         .param("insertOption", "1").param("numOfThread", "0"))
                 .andExpect(status().isBadRequest()).andExpect(content().string("Number of thread invalid!"));
         verifyNoInteractions(async);
+        verifyNoInteractions(service);
     }
 
     @Test
@@ -111,6 +117,7 @@ class CellImportApiTest {
         assertThrows(IOException.class, () -> controller.importCellAndExecutes("read",
                 new MultipartFile[]{file(0), unreadable}, 1, 2));
         verifyNoInteractions(async);
+        verifyNoInteractions(service);
     }
 
     @Test
@@ -121,17 +128,25 @@ class CellImportApiTest {
         wrapper.executeLoadCellData("shared", Arrays.asList("a.txt", "b.txt"), Arrays.asList(first, second), 2, "operator", 7);
         InOrder order = inOrder(service);
         order.verify(service).executeLoadCellData("shared", "a.txt", first, 2, 7, "operator");
+        order.verify(service).completeFile("shared", "a.txt");
         order.verify(service).executeLoadCellData("shared", "b.txt", second, 2, 7, "operator");
+        order.verify(service).completeFile("shared", "b.txt");
         order.verifyNoMoreInteractions();
     }
 
     @Test
-    void uncaughtServiceExceptionStopsPlainAsyncLoop() {
+    void serviceExceptionCountsFinishedFileAndContinuesToNextFile() {
         doThrow(new IllegalStateException("failure")).when(service)
                 .executeLoadCellData(eq("shared"), eq("a.txt"), any(), eq(1), eq(7), eq("operator"));
-        assertThrows(IllegalStateException.class, () -> new CellInfoServiceAsync(service).executeLoadCellData(
-                "shared", Arrays.asList("a.txt", "b.txt"), Arrays.asList(new byte[]{1}, new byte[]{2}), 1, "operator", 7));
-        verify(service, never()).executeLoadCellData(eq("shared"), eq("b.txt"), any(), anyInt(), anyInt(), anyString());
+        new CellInfoServiceAsync(service).executeLoadCellData(
+                "shared", Arrays.asList("a.txt", "b.txt"), Arrays.asList(new byte[]{1}, new byte[]{2}), 1, "operator", 7);
+        InOrder order = inOrder(service);
+        order.verify(service).executeLoadCellData(eq("shared"), eq("a.txt"), any(), eq(1), eq(7), eq("operator"));
+        order.verify(service).terminateSessionInfoStatus("shared", TerminateMessage.INTERNAL_SERVER_ERROR);
+        order.verify(service).completeFile("shared", "a.txt");
+        order.verify(service).executeLoadCellData(eq("shared"), eq("b.txt"), any(), eq(1), eq(7), eq("operator"));
+        order.verify(service).completeFile("shared", "b.txt");
+        order.verifyNoMoreInteractions();
     }
 
     @Test
