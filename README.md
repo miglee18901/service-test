@@ -277,7 +277,13 @@ configure `app.batch-execution.log-directory` to change the location.
 
 See [screenshot correspondence and reconstruction limits](docs/batch-screenshot-parity.md).
 
+## Characteristic objects export API
+
+API export characteristic objects theo ảnh: [endpoint, dữ liệu mock và định dạng Excel](docs/characteristic-export-api.md).
+
 ## Cell import API
+
+Tài liệu tiếng Việt: [Luồng loading khi import Cell](docs/cell-import-loading-flow.md).
 
 `POST /api/cell_info_imports` accepts multipart `sessionId`, `files`,
 `insertOption` and `numOfThread`. It reads uploads into grouped `List<byte[]>`

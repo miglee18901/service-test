@@ -1,5 +1,7 @@
 # Cell import API
 
+Vietnamese walkthrough: [Luồng loading khi import Cell](cell-import-loading-flow.md).
+
 ## Upload and workers
 
 `POST /api/cell_info_imports` accepts multipart parameters `sessionId`, `files`,
