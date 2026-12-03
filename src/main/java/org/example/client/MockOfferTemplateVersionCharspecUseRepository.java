@@ -16,8 +16,9 @@ import java.util.List;
 @Component
 public class MockOfferTemplateVersionCharspecUseRepository implements OfferTemplateVersionCharspecUseRepository {
     public CharacteristicOfVersionDTO chooseCharacteristic(Long charSpecId, Integer domainId, Long versionId) {
+        String charspecValue = Long.valueOf(43L).equals(charSpecId) ? "MOCK charspec value" : null;
         return new CharacteristicOfVersionDTO(charSpecId, domainId, versionId, "MOCK characteristic " + charSpecId,
-                "enabled", "characteristic_" + charSpecId, "MOCK version " + versionId);
+                "enabled", "characteristic_" + charSpecId, "MOCK version " + versionId, charspecValue);
     }
 
     @Override

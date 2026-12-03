@@ -48,6 +48,16 @@ public class OfferTemplateVersionCharspecUseService {
 
     public ByteArrayInputStream exportObjectsUseCharacteristic(Long charSpecId, Long offerTemplateVersionId)
             throws IOException {
+        return exportObjectsUseCharacteristic(charSpecId, offerTemplateVersionId, false);
+    }
+
+    public ByteArrayInputStream exportObjectsUseCharacteristicWithValue(Long charSpecId, Long offerTemplateVersionId)
+            throws IOException {
+        return exportObjectsUseCharacteristic(charSpecId, offerTemplateVersionId, true);
+    }
+
+    private ByteArrayInputStream exportObjectsUseCharacteristic(Long charSpecId, Long offerTemplateVersionId,
+                                                                boolean includeCharspecValue) throws IOException {
         Integer domainId = OCSUtils.getDomain();
         List<Object[]> listTree = offerTemplateVersionCharspecUseRepository.findTreeData(charSpecId, domainId);
         CharacteristicOfVersionDTO characteristicOfVersionDTO = offerTemplateVersionCharspecUseRepository.chooseCharacteristic(charSpecId, domainId, offerTemplateVersionId);
@@ -65,7 +75,11 @@ public class OfferTemplateVersionCharspecUseService {
         List<Object[]> listActionAllBlockFilter = offerTemplateVersionCharspecUseRepository.findActionPriceComponentBlockFilterRateTableNormalizer(charSpecId, domainId);
         appendExportPaths(listActionAllBlockFilter, result, nodesByParent, columnsByNode, ExportLevel.ACTION, ExportLevel.PC,
                 ExportLevel.BLOCK, ExportLevel.BLOCK_FILTER, ExportLevel.FILTER_RATE, ExportLevel.FILTER_NORMALIZER);
-        return ExcelUtils.ExcelUtilsForNewTask.exportGeoNetZoneDataTest(characteristicOfVersionDTO, result, SHEETNewTast,
+        if (includeCharspecValue) {
+            return ExcelUtils.ExcelUtilsForTask.exportGeoNetZoneDataWithCharspecValue(characteristicOfVersionDTO,
+                    result, SHEETNewTast, TITLENewTast, columnsByNode);
+        }
+        return ExcelUtils.ExcelUtilsForTask.exportGeoNetZoneDataTest(characteristicOfVersionDTO, result, SHEETNewTast,
                 TITLENewTast, columnsByNode);
     }
 

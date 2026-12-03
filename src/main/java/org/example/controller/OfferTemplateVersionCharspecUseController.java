@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
+import java.io.InputStream;
 
 @RestController
 public class OfferTemplateVersionCharspecUseController {
@@ -27,11 +28,22 @@ public class OfferTemplateVersionCharspecUseController {
     @GetMapping("/{charSpecId}/export")
     public ResponseEntity<Resource> exportObjectCharspecUses(@PathVariable Long charSpecId,
             @RequestParam(value = "offerTemplateVersionId") Long offerTemplateVersionId) throws IOException {
+        return excelAttachment(offerTemplateVersionCharspecUseService.exportObjectsUseCharacteristic(
+                charSpecId, offerTemplateVersionId));
+    }
+
+    @GetMapping("/{charSpecId}/export-with-value")
+    public ResponseEntity<Resource> exportObjectCharspecUsesWithValue(@PathVariable Long charSpecId,
+            @RequestParam(value = "offerTemplateVersionId") Long offerTemplateVersionId) throws IOException {
+        return excelAttachment(offerTemplateVersionCharspecUseService.exportObjectsUseCharacteristicWithValue(
+                charSpecId, offerTemplateVersionId));
+    }
+
+    private ResponseEntity<Resource> excelAttachment(InputStream input) {
         String filename = FILE_EXPORT + EXTENSION;
-        InputStreamResource file = new InputStreamResource(offerTemplateVersionCharspecUseService.exportObjectsUseCharacteristic(charSpecId, offerTemplateVersionId));
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + filename)
                 .contentType(MediaType.parseMediaType("application/vnd.ms-excel"))
-                .body(file);
+                .body(new InputStreamResource(input));
     }
 }

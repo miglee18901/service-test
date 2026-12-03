@@ -279,7 +279,7 @@ See [screenshot correspondence and reconstruction limits](docs/batch-screenshot-
 
 ## Characteristic objects export API
 
-API export characteristic objects theo ảnh: [endpoint, dữ liệu mock và định dạng Excel](docs/characteristic-export-api.md).
+[Luồng xử lý export Excel Characteristic](docs/characteristic-excel-export-flow.md).
 
 ## Cell import API
 

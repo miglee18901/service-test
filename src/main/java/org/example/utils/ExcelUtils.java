@@ -21,22 +21,72 @@ public final class ExcelUtils {
 
     private ExcelUtils() { }
 
-    public static class ExcelUtilsForNewTask {
-        // export
-        // POI 3.12 uses short constants for cell styles.
-        public static ByteArrayInputStream exportGeoNetZoneDataTest(CharacteristicOfVersionDTO characteristicOfVersionDTO,
-                                                                    List<Tree> treeList, String SHEET, String TITLE) throws IOException {
-            return exportGeoNetZoneDataTest(characteristicOfVersionDTO, treeList, SHEET, TITLE,
-                    Collections.emptyMap());
+    public static class ExcelUtilsForTask {
+        private static final String[] FILTER_HEADERS = {"Rating Filter", "Rate Table", "Normalizer"};
+        private static final String[] NORMAL_HEADERS = {"Rate Table", "Normalizer"};
+
+        public static ByteArrayInputStream exportGeoNetZoneDataTest(CharacteristicOfVersionDTO characteristic,
+                                                                    List<Tree> trees, String sheetName, String title)
+                throws IOException {
+            return exportGeoNetZoneDataTest(characteristic, trees, sheetName, title, Collections.emptyMap());
         }
 
-        /** Columns are keyed by node instance because equal DTOs can appear in different branches. */
-        public static ByteArrayInputStream exportGeoNetZoneDataTest(CharacteristicOfVersionDTO characteristicOfVersionDTO,
-                                                                    List<Tree> treeList, String SHEET, String TITLE,
+        public static ByteArrayInputStream exportGeoNetZoneDataTest(CharacteristicOfVersionDTO characteristic,
+                                                                    List<Tree> trees, String sheetName, String title,
                                                                     Map<Tree, Integer> columnsByNode) throws IOException {
-            HSSFWorkbook workbook = new HSSFWorkbook();
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            Sheet sheet = workbook.createSheet(SHEET);
+            try (HSSFWorkbook workbook = new HSSFWorkbook()) {
+                Sheet sheet = workbook.createSheet(sheetName);
+                CellStyle headerStyle = createHeaderStyle(workbook);
+                writeTitle(sheet, title, 17, headerStyle);
+                Row firstHeader = createHeaderRow(sheet, 1, 25);
+                Row secondHeader = createHeaderRow(sheet, 2, 22);
+                createCharacteristicHeaders(sheet, firstHeader, secondHeader, headerStyle);
+                createVerticalHeader(sheet, firstHeader, secondHeader, 4, "Action", headerStyle);
+                createGroupedHeader(sheet, firstHeader, secondHeader, 5, "Dynamic Reserve", FILTER_HEADERS, headerStyle);
+                createGroupedHeader(sheet, firstHeader, secondHeader, 8, "Priority Filter", FILTER_HEADERS, headerStyle);
+                createVerticalHeader(sheet, firstHeader, secondHeader, 11, "Price Component", headerStyle);
+                createVerticalHeader(sheet, firstHeader, secondHeader, 12, "Block", headerStyle);
+                createGroupedHeader(sheet, firstHeader, secondHeader, 13, "Block Filter", FILTER_HEADERS, headerStyle);
+                createGroupedHeader(sheet, firstHeader, secondHeader, 16, "Block Normal", NORMAL_HEADERS, headerStyle);
+                setColumnWidths(sheet, 15, 20, 25, 25, 30, 20, 20, 20, 20, 20, 20, 22, 20, 20, 20, 20, 20, 20);
+
+                Row characteristicRow = writeCharacteristicRow(sheet, characteristic);
+                int[] subHeaderColumns = {5, 6, 7, 8, 9, 10, 13, 14, 15, 16, 17};
+                writeTrees(sheet, trees, columnsByNode, 0, subHeaderColumns, characteristicRow, createContentStyle(workbook));
+                return toInputStream(workbook);
+            }
+        }
+
+        public static ByteArrayInputStream exportGeoNetZoneDataWithCharspecValue(
+                CharacteristicOfVersionDTO characteristic, List<Tree> trees, String sheetName, String title,
+                Map<Tree, Integer> columnsByNode) throws IOException {
+            try (HSSFWorkbook workbook = new HSSFWorkbook()) {
+                Sheet sheet = workbook.createSheet(sheetName);
+                CellStyle headerStyle = createHeaderStyle(workbook);
+                writeTitle(sheet, title, 18, headerStyle);
+                Row firstHeader = createHeaderRow(sheet, 1, 25);
+                Row secondHeader = createHeaderRow(sheet, 2, 22);
+                createCharacteristicHeaders(sheet, firstHeader, secondHeader, headerStyle);
+                createVerticalHeader(sheet, firstHeader, secondHeader, 4, "Charspec Value", headerStyle);
+                createVerticalHeader(sheet, firstHeader, secondHeader, 5, "Action", headerStyle);
+                createGroupedHeader(sheet, firstHeader, secondHeader, 6, "Dynamic Reserve", FILTER_HEADERS, headerStyle);
+                createGroupedHeader(sheet, firstHeader, secondHeader, 9, "Priority Filter", FILTER_HEADERS, headerStyle);
+                createVerticalHeader(sheet, firstHeader, secondHeader, 12, "Price Component", headerStyle);
+                createVerticalHeader(sheet, firstHeader, secondHeader, 13, "Block", headerStyle);
+                createGroupedHeader(sheet, firstHeader, secondHeader, 14, "Block Filter", FILTER_HEADERS, headerStyle);
+                createGroupedHeader(sheet, firstHeader, secondHeader, 17, "Block Normal", NORMAL_HEADERS, headerStyle);
+                setColumnWidths(sheet, 15, 20, 25, 25, 25, 30, 20, 20, 20, 20, 20, 20, 22, 20, 20, 20, 20, 20, 20);
+
+                Row characteristicRow = writeCharacteristicRow(sheet, characteristic);
+                writeTextCell(characteristicRow, 4, characteristic.getCharspecValue());
+                int[] subHeaderColumns = {6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18};
+                writeTrees(sheet, trees, columnsByNode, 1, subHeaderColumns, characteristicRow, createContentStyle(workbook));
+                return toInputStream(workbook);
+            }
+        }
+
+        // POI 3.12 uses short constants for cell styles.
+        private static CellStyle createHeaderStyle(HSSFWorkbook workbook) {
             // Font
             Font headerFont = workbook.createFont();
             headerFont.setFontName("Times New Roman");
@@ -55,94 +105,10 @@ public final class ExcelUtils {
             headerStyle.setBorderBottom(CellStyle.BORDER_THIN);
             headerStyle.setBorderLeft(CellStyle.BORDER_THIN);
             headerStyle.setBorderRight(CellStyle.BORDER_THIN);
+            return headerStyle;
+        }
 
-            // Title
-            int titleRowIndex = 0;
-            Row titleRow = sheet.createRow(titleRowIndex);
-            Cell titleCell = titleRow.createCell(0);
-            titleCell.setCellValue(TITLE);
-
-            CellStyle titleStyle = workbook.createCellStyle();
-            titleStyle.setFont(headerFont);
-            headerStyle.setVerticalAlignment(CellStyle.VERTICAL_CENTER);
-            titleCell.setCellStyle(titleStyle);
-
-            sheet.addMergedRegion(
-                    new CellRangeAddress(0, 0, 0, 17)
-            );
-            Row characteristicRow = sheet.createRow(ROW_INDEX);
-            String[] characteristicValues = {
-                    characteristicOfVersionDTO.getName(),
-                    characteristicOfVersionDTO.getDescriptionCharspec(),
-                    characteristicOfVersionDTO.getApiParameterName(),
-                    characteristicOfVersionDTO.getDescription()
-            };
-            for (int column = 0; column < characteristicValues.length; column++) {
-                String value = characteristicValues[column];
-                characteristicRow.createCell(column).setCellValue(value == null ? "" : value);
-            }
-
-            // Header 2 tầng
-            int headerRow1 = 1;
-            int headerRow2 = 2;
-
-            Row row1 = sheet.createRow(headerRow1);
-            Row row2 = sheet.createRow(headerRow2);
-
-            row1.setHeightInPoints(25);
-            row2.setHeightInPoints(22);
-
-            // Hàm tạo cell header
-            createHeaderCell(row1, 0, "Name", headerStyle);
-            createHeaderCell(row1, 1, "Default value", headerStyle);
-            createHeaderCell(row1, 2, "Api param name", headerStyle);
-            createHeaderCell(row1, 3, "Description", headerStyle);
-            createHeaderCell(row1, 4, "Action", headerStyle);
-
-            createHeaderCell(row1, 5, "Dynamic Reserve", headerStyle);
-            createHeaderCell(row1, 8, "Priority Filter", headerStyle);
-
-            createHeaderCell(row1, 11, "Price Component", headerStyle);
-            createHeaderCell(row1, 12, "Block", headerStyle);
-
-            createHeaderCell(row1, 13, "Block Filter", headerStyle);
-            createHeaderCell(row1, 16, "Block Normal", headerStyle);
-
-            // Merge header ngang
-            sheet.addMergedRegion(new CellRangeAddress(1, 1, 5, 7));
-            sheet.addMergedRegion(new CellRangeAddress(1, 1, 8, 10));
-            sheet.addMergedRegion(new CellRangeAddress(1, 1, 13, 15));
-            sheet.addMergedRegion(new CellRangeAddress(1, 1, 16, 17));
-
-            // Merge header dọc - các cột độc lập
-            int[] mergeColumns = {0, 1, 2, 3, 4, 11, 12};
-            for (int col : mergeColumns) {
-                sheet.addMergedRegion(
-                        new CellRangeAddress(1, 2, col, col)
-                );
-            }
-
-            // Header cấp 2
-            String[] subHeaders = {
-                    "Rating Filter",
-                    "Rate Table",
-                    "Normalizer",
-                    "Rating Filter",
-                    "Rate Table",
-                    "Normalizer",
-                    "Rating Filter",
-                    "Rate Table",
-                    "Normalizer",
-                    "Rate Table",
-                    "Normalizer"
-            };
-            int[] subHeaderColumns = {
-                    5, 6, 7,       // Dynamic Reserve
-                    8, 9, 10,      // Priority Filter
-                    13, 14, 15,    // Block Filter
-                    16, 17         // Block Normal
-            };
-
+        private static CellStyle createContentStyle(HSSFWorkbook workbook) {
             CellStyle contentStyle = workbook.createCellStyle();
             Font contentFont = workbook.createFont();
             contentFont.setFontName("Times New Roman");
@@ -155,50 +121,79 @@ public final class ExcelUtils {
             contentStyle.setBorderBottom(CellStyle.BORDER_THIN);
             contentStyle.setBorderLeft(CellStyle.BORDER_THIN);
             contentStyle.setBorderRight(CellStyle.BORDER_THIN);
+            return contentStyle;
+        }
+
+        private static void writeTitle(Sheet sheet, String title, int lastColumn, CellStyle headerStyle) {
+            Workbook workbook = sheet.getWorkbook();
+            CellStyle titleStyle = workbook.createCellStyle();
+            titleStyle.setFont(workbook.getFontAt(headerStyle.getFontIndex()));
+            createHeaderCell(sheet.createRow(0), 0, title, titleStyle);
+            sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, lastColumn));
+        }
+
+        private static Row createHeaderRow(Sheet sheet, int index, int height) {
+            Row row = sheet.createRow(index);
+            row.setHeightInPoints(height);
+            return row;
+        }
+
+        private static void createCharacteristicHeaders(Sheet sheet, Row firstHeader, Row secondHeader, CellStyle style) {
+            createVerticalHeader(sheet, firstHeader, secondHeader, 0, "Name", style);
+            createVerticalHeader(sheet, firstHeader, secondHeader, 1, "Default value", style);
+            createVerticalHeader(sheet, firstHeader, secondHeader, 2, "Api param name", style);
+            createVerticalHeader(sheet, firstHeader, secondHeader, 3, "Description", style);
+        }
+
+        private static void createGroupedHeader(Sheet sheet, Row firstHeader, Row secondHeader, int firstColumn,
+                                                String label, String[] subHeaders, CellStyle style) {
+            createHeaderCell(firstHeader, firstColumn, label, style);
+            int row = firstHeader.getRowNum();
+            sheet.addMergedRegion(new CellRangeAddress(row, row, firstColumn, firstColumn + subHeaders.length - 1));
             for (int i = 0; i < subHeaders.length; i++) {
-                createHeaderCell(
-                        row2,
-                        subHeaderColumns[i],
-                        subHeaders[i],
-                        headerStyle
-                );
+                createHeaderCell(secondHeader, firstColumn + i, subHeaders[i], style);
             }
+        }
 
-            // Style cho các ô sau merge dọc
-            for (int col : mergeColumns) {
-                row2.createCell(col).setCellStyle(headerStyle);
+        private static void setColumnWidths(Sheet sheet, int... widths) {
+            for (int column = 0; column < widths.length; column++) {
+                sheet.setColumnWidth(column, widths[column] * 256);
             }
+        }
 
-            // Freeze header
-            sheet.createFreezePane(0, 3);
+        private static Row writeCharacteristicRow(Sheet sheet, CharacteristicOfVersionDTO characteristic) {
+            Row row = sheet.createRow(ROW_INDEX);
+            writeTextCell(row, 0, characteristic.getName());
+            writeTextCell(row, 1, characteristic.getDescriptionCharspec());
+            writeTextCell(row, 2, characteristic.getApiParameterName());
+            writeTextCell(row, 3, characteristic.getDescription());
+            return row;
+        }
 
-            // Chiều rộng cột
-            int[] widths = {
-                    15, 20, 25, 25, 30,
-                    20, 20, 20,
-                    20, 20, 20,
-                    22, 20,
-                    20, 20, 20,
-                    20, 20
-            };
-            for (int i = 0; i < widths.length; i++) {
-                sheet.setColumnWidth(i, widths[i] * 256);
-            }
+        private static void writeTextCell(Row row, int column, String value) {
+            row.createCell(column).setCellValue(value == null ? "" : value);
+        }
 
+        /** Columns are keyed by node instance because equal DTOs can appear in different branches. */
+        private static void writeTrees(Sheet sheet, List<Tree> trees, Map<Tree, Integer> columnsByNode,
+                                       int columnOffset, int[] subHeaderColumns, Row characteristicRow,
+                                       CellStyle contentStyle) {
+            sheet.createFreezePane(0, ROW_INDEX);
             int rowIndex = ROW_INDEX;
-            CellStyle parallelStyle = workbook.createCellStyle();
+            int characteristicColumnCount = characteristicRow.getLastCellNum();
+            CellStyle parallelStyle = sheet.getWorkbook().createCellStyle();
             parallelStyle.cloneStyleFrom(contentStyle);
             parallelStyle.setVerticalAlignment(CellStyle.VERTICAL_TOP);
             boolean hasParallelTree = false;
-            int columnIndex;
-            for (Tree tree : treeList) {
+            for (Tree tree : trees) {
                 if (columnsByNode.containsKey(tree)) {
-                    rowIndex = writeParallelTree(sheet, tree, rowIndex, parallelStyle, columnsByNode);
+                    rowIndex = writeParallelTree(sheet, tree, rowIndex, parallelStyle, columnsByNode, columnOffset);
                     hasParallelTree = true;
                     continue;
                 }
+                int columnIndex;
                 switch (tree.getPosIndex()) {
-                    case 8: //
+                    case 8:
                         columnIndex = 5;
                         break;
                     case 6:
@@ -210,39 +205,31 @@ public final class ExcelUtils {
                     case 2:
                         columnIndex = 9;
                         break;
-                    default: //action
+                    default:
                         columnIndex = 4;
                         break;
                 }
-                rowIndex = createTreeExcel(
-                        sheet,
-                        tree,
-                        rowIndex,
-                        columnIndex,
-                        contentStyle
-                );
+                rowIndex = createTreeExcel(sheet, tree, rowIndex, columnIndex + columnOffset, contentStyle);
                 for (int column : subHeaderColumns) {
-                    mergeEmptyCells(
-                            sheet,
-                            3,
-                            rowIndex - 1,
-                            column
-                    );
+                    mergeEmptyCells(sheet, ROW_INDEX, rowIndex - 1, column);
                 }
-                // rowIndex++;
             }
-            for (int column = 0; hasParallelTree && column < characteristicValues.length; column++) {
+            for (int column = 0; hasParallelTree && column < characteristicColumnCount; column++) {
                 characteristicRow.getCell(column).setCellStyle(parallelStyle);
                 mergeNodeRows(sheet, ROW_INDEX, rowIndex, column, parallelStyle);
             }
+        }
+
+        private static ByteArrayInputStream toInputStream(HSSFWorkbook workbook) throws IOException {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
             workbook.write(out);
             return new ByteArrayInputStream(out.toByteArray());
         }
 
         // Siblings in the same column stack. Siblings in different columns start alongside each other.
         private static int writeParallelTree(Sheet sheet, Tree node, int startRow, CellStyle style,
-                                             Map<Tree, Integer> columnsByNode) {
-            int column = columnsByNode.get(node);
+                                             Map<Tree, Integer> columnsByNode, int columnOffset) {
+            int column = columnsByNode.get(node) + columnOffset;
             Row row = sheet.getRow(startRow);
             if (row == null) {
                 row = sheet.createRow(startRow);
@@ -256,7 +243,7 @@ public final class ExcelUtils {
             for (Tree child : node.getTemplates()) {
                 int childColumn = columnsByNode.get(child);
                 int childStart = nextRowByColumn.getOrDefault(childColumn, startRow);
-                int childEnd = writeParallelTree(sheet, child, childStart, style, columnsByNode);
+                int childEnd = writeParallelTree(sheet, child, childStart, style, columnsByNode, columnOffset);
                 nextRowByColumn.put(childColumn, childEnd);
                 nextRow = Math.max(nextRow, childEnd);
             }
@@ -277,6 +264,13 @@ public final class ExcelUtils {
             Cell cell = row.createCell(column);
             cell.setCellValue(value);
             cell.setCellStyle(style);
+        }
+
+        private static void createVerticalHeader(Sheet sheet, Row firstRow, Row secondRow, int column,
+                                                 String label, CellStyle style) {
+            createHeaderCell(firstRow, column, label, style);
+            secondRow.createCell(column).setCellStyle(style);
+            sheet.addMergedRegion(new CellRangeAddress(firstRow.getRowNum(), secondRow.getRowNum(), column, column));
         }
 
         private static int createTreeExcel(

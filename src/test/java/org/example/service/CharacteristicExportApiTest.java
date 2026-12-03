@@ -5,6 +5,7 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.example.client.MockOfferTemplateVersionCharspecUseRepository;
 import org.example.controller.OfferTemplateVersionCharspecUseController;
+import org.example.dao.CharacteristicOfVersionDTO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
@@ -50,6 +51,7 @@ class CharacteristicExportApiTest {
             assertEquals("enabled", sheet.getRow(3).getCell(1).getStringCellValue());
             assertEquals("characteristic_42", sheet.getRow(3).getCell(2).getStringCellValue());
             assertEquals("MOCK version 99", sheet.getRow(3).getCell(3).getStringCellValue());
+            assertEquals("Action", sheet.getRow(1).getCell(4).getStringCellValue());
             assertEquals(19, sheet.getPhysicalNumberOfRows());
             Row first = sheet.getRow(3);
             assertEquals("2043_PCRK.MK100.MIFT09", first.getCell(4).getStringCellValue());
@@ -97,10 +99,81 @@ class CharacteristicExportApiTest {
     }
 
     @Test
+    void characteristicValueAddsAColumnAndShiftsAllTreeBranches() throws Exception {
+        MvcResult response = mvc.perform(get("/43/export-with-value").param("offerTemplateVersionId", "99"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/vnd.ms-excel"))
+                .andExpect(header().string("Content-Disposition", "attachment; filename=ObjectsUseCharspec.xls"))
+                .andReturn();
+        byte[] file = response.getResponse().getContentAsByteArray();
+        try (HSSFWorkbook workbook = new HSSFWorkbook(new ByteArrayInputStream(file))) {
+            Sheet sheet = workbook.getSheetAt(0);
+            Row header = sheet.getRow(1);
+            assertEquals("Description", header.getCell(3).getStringCellValue());
+            assertEquals("Charspec Value", header.getCell(4).getStringCellValue());
+            assertEquals("Action", header.getCell(5).getStringCellValue());
+            assertEquals("Normalizer", sheet.getRow(2).getCell(18).getStringCellValue());
+            assertEquals(25 * 256, sheet.getColumnWidth(4));
+            assertEquals(30 * 256, sheet.getColumnWidth(5));
+            Row first = sheet.getRow(3);
+            assertEquals("MOCK version 99", first.getCell(3).getStringCellValue());
+            assertEquals("MOCK charspec value", first.getCell(4).getStringCellValue());
+            assertEquals("2043_PCRK.MK100.MIFT09", first.getCell(5).getStringCellValue());
+            assertEquals("701_MOCK Dynamic filter", first.getCell(6).getStringCellValue());
+            assertEquals("701_MOCK Priority filter", first.getCell(9).getStringCellValue());
+            assertEquals("3964_price component nhieu block 6", first.getCell(12).getStringCellValue());
+            assertEquals("6389_Block multi 1", first.getCell(13).getStringCellValue());
+            assertEquals("703_MOCK Block filter", first.getCell(14).getStringCellValue());
+            assertEquals("4995_Rate Table test 11", first.getCell(17).getStringCellValue());
+            assertEquals("1870_Charspecis1", first.getCell(18).getStringCellValue());
+            List<String> merged = mergedRanges(sheet)
+                    .map(region -> region.formatAsString()).collect(Collectors.toList());
+            assertTrue(merged.containsAll(Arrays.asList("A1:S1", "E2:E3", "F2:F3", "G2:I2", "J2:L2",
+                    "O2:Q2", "R2:S2", "E4:E19", "F4:F6")));
+            assertNoOverlappingMerges(sheet);
+        }
+        String samplePath = System.getProperty("export.value.sample.path");
+        if (samplePath != null) {
+            java.nio.file.Files.write(java.nio.file.Paths.get(samplePath), file);
+        }
+    }
+
+    @Test
+    void valueEndpointKeepsTheColumnWhenTheCharacteristicValueIsMissing() throws Exception {
+        for (String value : Arrays.asList(null, "")) {
+            doReturn(new CharacteristicOfVersionDTO(43L, 1, 99L,
+                    "Name", null, null, "Description", value)).when(repository).chooseCharacteristic(43L, 1, 99L);
+            MvcResult response = mvc.perform(get("/43/export-with-value").param("offerTemplateVersionId", "99"))
+                    .andExpect(status().isOk()).andReturn();
+            try (HSSFWorkbook workbook = new HSSFWorkbook(new ByteArrayInputStream(response.getResponse().getContentAsByteArray()))) {
+                Sheet sheet = workbook.getSheetAt(0);
+                assertEquals("Charspec Value", sheet.getRow(1).getCell(4).getStringCellValue());
+                assertEquals("", sheet.getRow(3).getCell(4).getStringCellValue());
+                assertEquals("2043_PCRK.MK100.MIFT09", sheet.getRow(3).getCell(5).getStringCellValue());
+            }
+        }
+    }
+
+    @Test
+    void legacyEndpointOmitsTheColumnWhenTheCharacteristicValueExists() throws Exception {
+        MvcResult response = mvc.perform(get("/43/export").param("offerTemplateVersionId", "99"))
+                .andExpect(status().isOk()).andReturn();
+        try (HSSFWorkbook workbook = new HSSFWorkbook(new ByteArrayInputStream(response.getResponse().getContentAsByteArray()))) {
+            Sheet sheet = workbook.getSheetAt(0);
+            assertEquals("Action", sheet.getRow(1).getCell(4).getStringCellValue());
+            assertEquals("2043_PCRK.MK100.MIFT09", sheet.getRow(3).getCell(4).getStringCellValue());
+            assertEquals(18, sheet.getRow(2).getLastCellNum());
+        }
+    }
+
+    @Test
     void missingOrInvalidVersionAndInvalidPathReturnBadRequestWithoutExport() throws Exception {
         mvc.perform(get("/42/export")).andExpect(status().isBadRequest());
         mvc.perform(get("/42/export").param("offerTemplateVersionId", "abc")).andExpect(status().isBadRequest());
         mvc.perform(get("/abc/export").param("offerTemplateVersionId", "99")).andExpect(status().isBadRequest());
+        mvc.perform(get("/42/export-with-value")).andExpect(status().isBadRequest());
+        mvc.perform(get("/42/export-with-value").param("offerTemplateVersionId", "abc")).andExpect(status().isBadRequest());
+        mvc.perform(get("/abc/export-with-value").param("offerTemplateVersionId", "99")).andExpect(status().isBadRequest());
         verifyNoInteractions(repository);
     }
 

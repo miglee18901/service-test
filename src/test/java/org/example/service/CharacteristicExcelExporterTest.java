@@ -76,9 +76,48 @@ class CharacteristicExcelExporterTest {
     }
 
     @Test
+    void exportMethodsSelectDifferentLayoutsForTheSameCharacteristic() throws Exception {
+        CharacteristicOfVersionDTO dto = new CharacteristicOfVersionDTO(42L, 1, 99L,
+                "Name", null, null, "Description", "value");
+        List<Tree> trees = Collections.singletonList(node("action", 12));
+        try (ByteArrayInputStream input = ExcelUtils.ExcelUtilsForTask.exportGeoNetZoneDataTest(dto,
+                trees, "ListCharacteristic", "Title"); HSSFWorkbook workbook = new HSSFWorkbook(input)) {
+            Sheet sheet = workbook.getSheetAt(0);
+            assertEquals("Action", sheet.getRow(1).getCell(4).getStringCellValue());
+            assertEquals("1_action", sheet.getRow(3).getCell(4).getStringCellValue());
+            assertNoOverlappingMerges(sheet);
+        }
+        try (ByteArrayInputStream input = ExcelUtils.ExcelUtilsForTask.exportGeoNetZoneDataWithCharspecValue(dto,
+                trees, "ListCharacteristic", "Title", Collections.emptyMap());
+             HSSFWorkbook workbook = new HSSFWorkbook(input)) {
+            Sheet sheet = workbook.getSheetAt(0);
+            assertEquals("Charspec Value", sheet.getRow(1).getCell(4).getStringCellValue());
+            assertEquals("value", sheet.getRow(3).getCell(4).getStringCellValue());
+            assertEquals("1_action", sheet.getRow(3).getCell(5).getStringCellValue());
+            assertNoOverlappingMerges(sheet);
+        }
+    }
+
+    @Test
+    void valueLayoutKeepsTheColumnWhenTheValueIsNullOrEmpty() throws Exception {
+        for (String value : Arrays.asList(null, "")) {
+            CharacteristicOfVersionDTO dto = new CharacteristicOfVersionDTO(42L, 1, 99L,
+                    "Name", null, null, "Description", value);
+            try (ByteArrayInputStream input = ExcelUtils.ExcelUtilsForTask.exportGeoNetZoneDataWithCharspecValue(dto,
+                    Collections.singletonList(node("action", 12)), "ListCharacteristic", "Title", Collections.emptyMap());
+                 HSSFWorkbook workbook = new HSSFWorkbook(input)) {
+                Sheet sheet = workbook.getSheetAt(0);
+                assertEquals("Charspec Value", sheet.getRow(1).getCell(4).getStringCellValue());
+                assertEquals("", sheet.getRow(3).getCell(4).getStringCellValue());
+                assertEquals("1_action", sheet.getRow(3).getCell(5).getStringCellValue());
+            }
+        }
+    }
+
+    @Test
     void nullOptionalMetadataIsBlankAndNodeTextIsNotConvertedToFormula() throws Exception {
         CharacteristicOfVersionDTO dto = new CharacteristicOfVersionDTO(42L, 1, 99L, "Tên đặc tính");
-        try (ByteArrayInputStream input = ExcelUtils.ExcelUtilsForNewTask.exportGeoNetZoneDataTest(dto,
+        try (ByteArrayInputStream input = ExcelUtils.ExcelUtilsForTask.exportGeoNetZoneDataTest(dto,
                 Collections.emptyList(), "ListCharacteristic", "List Characteristic ");
              HSSFWorkbook workbook = new HSSFWorkbook(input)) {
             Row row = workbook.getSheetAt(0).getRow(3);
@@ -137,7 +176,7 @@ class CharacteristicExcelExporterTest {
             sheet.createRow(7).createCell(5).setCellType(Cell.CELL_TYPE_BLANK);
             sheet.createRow(9).createCell(5).setCellValue("tail");
             for (int pass = 0; pass < 2; pass++) {
-                org.springframework.test.util.ReflectionTestUtils.invokeMethod(ExcelUtils.ExcelUtilsForNewTask.class,
+                org.springframework.test.util.ReflectionTestUtils.invokeMethod(ExcelUtils.ExcelUtilsForTask.class,
                         "mergeEmptyCells", sheet, 3, 12, 5);
             }
             assertEquals(3, sheet.getNumMergedRegions());
@@ -178,7 +217,7 @@ class CharacteristicExcelExporterTest {
     }
 
     private ByteArrayInputStream export(List<Tree> trees) throws IOException {
-        return ExcelUtils.ExcelUtilsForNewTask.exportGeoNetZoneDataTest(characteristic, trees,
+        return ExcelUtils.ExcelUtilsForTask.exportGeoNetZoneDataTest(characteristic, trees,
                 "ListCharacteristic", "List Characteristic ");
     }
 }
