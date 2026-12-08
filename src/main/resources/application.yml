@@ -5,3 +5,12 @@ spring:
     multipart:
       max-file-size: 16MB
       max-request-size: 64MB
+
+app:
+  offer-versions:
+    path: ./config/offer-versions.xlsx
+    sheet-name: Sheet1
+    state-header: STATE
+    offer-version-id-header: OFFER_VERSION_ID
+    active-state: 1
+    test-state: 4
