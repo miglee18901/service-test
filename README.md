@@ -76,6 +76,7 @@ The service starts at `http://localhost:8080`.
 ### Các tham số cấu hình
 
 Khai báo các tham số sau trong `app.offer-versions` tại `src/main/resources/application.yml`.
+Nếu đặt cùng một tham số dưới `execution.offer-versions`, giá trị đó được ưu tiên.
 
 | Tham số | Giá trị mặc định | Ý nghĩa |
 | --- | --- | --- |

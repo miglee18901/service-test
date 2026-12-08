@@ -47,8 +47,8 @@ class CharacteristicExcelExporterTest {
             assertEquals(22, sheet.getRow(2).getHeightInPoints());
             CellStyle style = sheet.getRow(1).getCell(0).getCellStyle();
             assertEquals(IndexedColors.PALE_BLUE.getIndex(), style.getFillForegroundColor());
-            assertEquals(CellStyle.ALIGN_CENTER, style.getAlignment());
-            assertEquals(CellStyle.BORDER_THIN, style.getBorderBottom());
+            assertEquals(HorizontalAlignment.CENTER, style.getAlignment());
+            assertEquals(BorderStyle.THIN, style.getBorderBottom());
             Font font = workbook.getFontAt(style.getFontIndex());
             assertEquals("Times New Roman", font.getFontName());
             assertEquals(11, font.getFontHeightInPoints());
@@ -128,7 +128,7 @@ class CharacteristicExcelExporterTest {
         try (ByteArrayInputStream input = export(Collections.singletonList(node("=1+1", 2)));
              HSSFWorkbook workbook = new HSSFWorkbook(input)) {
             Cell cell = workbook.getSheetAt(0).getRow(3).getCell(9);
-            assertEquals(Cell.CELL_TYPE_STRING, cell.getCellType());
+            assertEquals(CellType.STRING, cell.getCellType());
             assertEquals("1_=1+1", cell.getStringCellValue());
         }
     }
@@ -144,7 +144,7 @@ class CharacteristicExcelExporterTest {
             assertEquals("1_b", sheet.getRow(5).getCell(6).getStringCellValue());
             assertEquals("1_next", sheet.getRow(6).getCell(5).getStringCellValue());
             assertTrue(mergedRanges(sheet).anyMatch(region -> "F4:F6".equals(region.formatAsString())));
-            assertEquals(CellStyle.BORDER_THIN, sheet.getRow(5).getCell(5).getCellStyle().getBorderLeft());
+            assertEquals(BorderStyle.THIN, sheet.getRow(5).getCell(5).getCellStyle().getBorderLeft());
             assertNoOverlappingMerges(sheet);
         }
     }
@@ -173,7 +173,7 @@ class CharacteristicExcelExporterTest {
             sheet.createRow(3).createCell(5).setCellValue("first");
             sheet.createRow(4).createCell(5).setCellValue("  ");
             sheet.createRow(6).createCell(5).setCellValue(0);
-            sheet.createRow(7).createCell(5).setCellType(Cell.CELL_TYPE_BLANK);
+            sheet.createRow(7).createCell(5).setBlank();
             sheet.createRow(9).createCell(5).setCellValue("tail");
             for (int pass = 0; pass < 2; pass++) {
                 org.springframework.test.util.ReflectionTestUtils.invokeMethod(ExcelUtils.ExcelUtilsForTask.class,

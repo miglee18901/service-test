@@ -3,6 +3,7 @@ package org.example.config;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -28,12 +29,12 @@ public class OfferVersionConfiguration {
     private final List<Long> testOfferVersionIds;
 
     public OfferVersionConfiguration(
-            @Value("${app.offer-versions.path:./config/offer-versions.xlsx}") String path,
-            @Value("${app.offer-versions.sheet-name:Sheet1}") String sheetName,
-            @Value("${app.offer-versions.state-header:STATE}") String stateHeader,
-            @Value("${app.offer-versions.offer-version-id-header:OFFER_VERSION_ID}") String idHeader,
-            @Value("${app.offer-versions.active-state:1}") int activeState,
-            @Value("${app.offer-versions.test-state:4}") int testState) {
+            @Value("${execution.offer-versions.path:${app.offer-versions.path:./config/offer-versions.xlsx}}") String path,
+            @Value("${execution.offer-versions.sheet-name:${app.offer-versions.sheet-name:Sheet1}}") String sheetName,
+            @Value("${execution.offer-versions.state-header:${app.offer-versions.state-header:STATE}}") String stateHeader,
+            @Value("${execution.offer-versions.offer-version-id-header:${app.offer-versions.offer-version-id-header:OFFER_VERSION_ID}}") String idHeader,
+            @Value("${execution.offer-versions.active-state:${app.offer-versions.active-state:1}}") int activeState,
+            @Value("${execution.offer-versions.test-state:${app.offer-versions.test-state:4}}") int testState) {
         try (InputStream input = Files.newInputStream(Paths.get(path));
              XSSFWorkbook workbook = new XSSFWorkbook(input)) {
             Sheet sheet = workbook.getSheet(sheetName);
@@ -79,7 +80,7 @@ public class OfferVersionConfiguration {
     private int findColumn(Row header, String name) {
         if (header != null) {
             for (Cell cell : header) {
-                if (cell.getCellType() == Cell.CELL_TYPE_STRING && name.equalsIgnoreCase(cell.getStringCellValue().trim())) {
+                if (cell.getCellType() == CellType.STRING && name.equalsIgnoreCase(cell.getStringCellValue().trim())) {
                     return cell.getColumnIndex();
                 }
             }
@@ -91,17 +92,17 @@ public class OfferVersionConfiguration {
         if (cell == null) {
             return null;
         }
-        int type = cell.getCellType();
-        if (type == Cell.CELL_TYPE_FORMULA) {
+        CellType type = cell.getCellType();
+        if (type == CellType.FORMULA) {
             type = cell.getCachedFormulaResultType();
         }
         try {
             switch (type) {
-                case Cell.CELL_TYPE_BLANK:
+                case BLANK:
                     return null;
-                case Cell.CELL_TYPE_NUMERIC:
+                case NUMERIC:
                     return BigDecimal.valueOf(cell.getNumericCellValue()).longValueExact();
-                case Cell.CELL_TYPE_STRING:
+                case STRING:
                     String value = cell.getStringCellValue().trim();
                     return value.isEmpty() ? null : Long.valueOf(value);
                 default:

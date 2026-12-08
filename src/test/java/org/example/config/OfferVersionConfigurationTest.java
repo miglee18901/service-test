@@ -6,6 +6,8 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.example.controller.OfferVersionController;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -25,11 +27,12 @@ class OfferVersionConfigurationTest {
     Path tempDir;
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
+            .withInitializer(new ConfigDataApplicationContextInitializer())
             .withUserConfiguration(OfferVersionConfiguration.class, OfferVersionController.class);
 
     @Test
     void loadsBundledWorkbookWhenTheContextStarts() {
-        contextRunner.withInitializer(new ConfigDataApplicationContextInitializer()).run(context -> {
+        contextRunner.run(context -> {
             assertThat(context.getEnvironment().getProperty("app.offer-versions.path"))
                     .isEqualTo("./config/offer-versions.xlsx");
             OfferVersionConfiguration configuration = context.getBean(OfferVersionConfiguration.class);
@@ -40,8 +43,9 @@ class OfferVersionConfigurationTest {
         });
     }
 
-    @Test
-    void usesConfiguredSheetHeadersAndStates() throws IOException {
+    @ParameterizedTest
+    @ValueSource(strings = {"app.offer-versions.", "execution.offer-versions."})
+    void usesConfiguredSheetHeadersAndStates(String prefix) throws IOException {
         Path file = tempDir.resolve("offer versions.xlsx");
         try (XSSFWorkbook workbook = new XSSFWorkbook(); OutputStream output = Files.newOutputStream(file)) {
             Sheet sheet = workbook.createSheet("Offers");
@@ -57,12 +61,12 @@ class OfferVersionConfigurationTest {
         }
 
         contextRunner.withPropertyValues(
-                "app.offer-versions.path=" + file.toAbsolutePath(),
-                "app.offer-versions.sheet-name=Offers",
-                "app.offer-versions.state-header=STATUS",
-                "app.offer-versions.offer-version-id-header=VERSION",
-                "app.offer-versions.active-state=2",
-                "app.offer-versions.test-state=3"
+                prefix + "path=" + file.toAbsolutePath(),
+                prefix + "sheet-name=Offers",
+                prefix + "state-header=STATUS",
+                prefix + "offer-version-id-header=VERSION",
+                prefix + "active-state=2",
+                prefix + "test-state=3"
         ).run(context -> {
             OfferVersionConfiguration configuration = context.getBean(OfferVersionConfiguration.class);
             assertThat(configuration.getActiveOfferVersionIds()).containsExactly(100L);
