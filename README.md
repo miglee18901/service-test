@@ -75,24 +75,23 @@ The service starts at `http://localhost:8080`.
 
 ### Các tham số cấu hình
 
-Khai báo các tham số sau trong `app.offer-versions` tại `src/main/resources/application.yml`.
-Nếu đặt cùng một tham số dưới `execution.offer-versions`, giá trị đó được ưu tiên.
+Khai báo cấu hình dưới `execution.offer-versions` trong `src/main/resources/application-dev.yml`.
 
 | Tham số | Giá trị mặc định | Ý nghĩa |
 | --- | --- | --- |
-| `path` | `./config/offer-versions.xlsx` | Đường dẫn đến tệp `.xlsx`. Có thể dùng đường dẫn tuyệt đối, ví dụ `C:/service-test/config/offer-versions.xlsx` trên Windows. Đường dẫn tương đối được tính từ thư mục làm việc của server. |
-| `sheet-name` | `Sheet1` | Tên trang tính cần đọc. |
+| `path` | `config/offer-versions.csv` | Đường dẫn đến tệp CSV. Đường dẫn tương đối được tính từ thư mục làm việc của server. |
+| `sheet-name` | `Sheet1` | Giữ trong cấu hình cũ để tương thích. Luồng CSV không dùng tham số này. |
 | `state-header` | `STATE` | Tên cột chứa mã trạng thái. |
 | `offer-version-id-header` | `OFFER_VERSION_ID` | Tên cột chứa ID phiên bản offer. |
 | `active-state` | `1` | Mã trạng thái của các ID active dùng cho Action. |
 | `test-state` | `4` | Mã trạng thái của các ID dùng để test. |
 
-### Luồng đọc Excel và trả dữ liệu qua API
+### Luồng đọc CSV và trả dữ liệu qua API
 
-1. Khi server khởi động, `OfferVersionConfiguration` đọc tệp Excel và trang tính đã cấu hình.
-2. Luồng đọc tìm hai tên cột đã cấu hình ở hàng đầu tiên. Khi so khớp, hệ thống bỏ qua khác biệt chữ hoa, chữ thường và khoảng trắng ở hai đầu tên cột trong Excel. Trang tính có thể đổi thứ tự cột và chứa thêm các cột khác.
-3. Luồng đọc bỏ qua các dòng có trạng thái trống hoặc có mã trạng thái dạng số nguyên khác hai mã đã cấu hình. Mỗi dòng có trạng thái khớp phải có ID là số nguyên. Mỗi danh sách loại bỏ ID trùng và giữ thứ tự xuất hiện lần đầu trong Excel.
-4. API trả về hai danh sách đã nạp vào bộ nhớ. Khởi động lại server để áp dụng thay đổi trong tệp Excel hoặc cấu hình. Server báo lỗi cấu hình và dừng khởi động nếu thiếu tệp, trang tính, cột bắt buộc hoặc có giá trị bắt buộc không hợp lệ.
+1. Khi server khởi động, `OfferVersionConfiguration` đọc tệp CSV UTF-8 gồm hai cột. File có thể dùng dấu phẩy hoặc dấu chấm phẩy, và có thể có BOM.
+2. Dòng đầu chứa tên hai cột, theo thứ tự bất kỳ. Khi so khớp, hệ thống bỏ qua khác biệt chữ hoa, chữ thường và khoảng trắng ở hai đầu.
+3. Luồng đọc bỏ qua dòng trống, trạng thái trống và mã trạng thái khác hai mã đã cấu hình. Mỗi dòng có trạng thái khớp phải có ID là số nguyên trong phạm vi Java `long`. Mỗi danh sách loại bỏ ID trùng và giữ thứ tự xuất hiện lần đầu.
+4. API trả về hai danh sách đã nạp vào bộ nhớ. Khởi động lại server để áp dụng thay đổi trong tệp CSV hoặc cấu hình. Nếu thiếu tệp, sai cột hoặc có dữ liệu bắt buộc không hợp lệ, server ghi lỗi và dừng khởi động.
 
 Với profile `dev` mặc định, `GET /api/offer-versions` trả về cả hai danh sách dưới dạng JSON. Nhóm nào không có dòng phù hợp sẽ trả về mảng rỗng. Ví dụ phản hồi như sau.
 
@@ -103,7 +102,7 @@ Với profile `dev` mặc định, `GET /api/offer-versions` trả về cả hai
 }
 ```
 
-Tệp Excel mẫu chứa các cặp `STATE` và `OFFER_VERSION_ID` đọc được từ ảnh tham chiếu. Thêm các dòng có `STATE = 4` để bổ sung ID vào danh sách test.
+Tệp CSV mẫu được chuyển từ dữ liệu trong workbook cũ. Thêm các dòng có `STATE = 4` để bổ sung ID vào danh sách test.
 
 ## Run tests
 

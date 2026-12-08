@@ -206,14 +206,13 @@ class BatchExecutionServiceTest {
         BatchExecutionResponse response = service.executeBatch(request, "operator");
         assertEquals(200, response.getStatus());
 
-        BatchProgressResponse progress = service.getProgress("operator_10");
+        BatchProgressResponse<?> progress = service.getProgress(request.getRunId());
         assertNotNull(progress);
-        assertEquals("operator_10", progress.getExecuteKey());
         assertEquals("COMPLETED", progress.getStatus());
         assertEquals(100.0, progress.getPercent());
-        assertNotNull(progress.getResult());
-        assertEquals(6, progress.getResult().getTotalSent());
-        assertEquals(6, progress.getResult().getTotalSuccess());
+        BatchExecutionResponse result = assertInstanceOf(BatchExecutionResponse.class, progress.getResult());
+        assertEquals(6, result.getTotalSent());
+        assertEquals(6, result.getTotalSuccess());
         assertTrackingCleared();
     }
 
@@ -221,7 +220,6 @@ class BatchExecutionServiceTest {
     void getProgress_unknownKey_returnsNotFoundStatus() {
         BatchProgressResponse progress = service.getProgress("non_existent_key");
         assertNotNull(progress);
-        assertEquals("non_existent_key", progress.getExecuteKey());
         assertEquals("NOT_FOUND", progress.getStatus());
         assertEquals(0.0, progress.getPercent());
     }
@@ -249,6 +247,7 @@ class BatchExecutionServiceTest {
 
     private BatchExecutionRequest request(int size) {
         BatchExecutionRequest request = new BatchExecutionRequest();
+        request.setRunId(UUID.randomUUID().toString());
         OcsVcServerDTO server = new OcsVcServerDTO();
         server.setId(1L);
         server.setName("Mock OCS");

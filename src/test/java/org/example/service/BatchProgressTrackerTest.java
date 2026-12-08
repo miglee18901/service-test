@@ -1,6 +1,7 @@
 package org.example.service;
 
 import org.example.dao.BatchProgressResponse;
+import org.example.dao.BatchExecutionResponse;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.CountDownLatch;
@@ -15,13 +16,11 @@ class BatchProgressTrackerTest {
     @Test
     void tracker_initialState_returnsZeroPercentAndRunning() {
         BatchProgressTracker tracker = new BatchProgressTracker(100);
-        assertEquals("admin_10", tracker.getExecuteKey());
         assertEquals(100, tracker.getTotal());
-        assertEquals(0, tracker.getProcessed());
+        assertEquals(0, tracker.getProcessed().get());
         assertFalse(tracker.isCompleted());
 
         BatchProgressResponse response = tracker.toProgressResponse();
-        assertEquals("admin_10", response.getExecuteKey());
         assertEquals("RUNNING", response.getStatus());
         assertEquals(0.0, response.getPercent());
     }
@@ -33,7 +32,7 @@ class BatchProgressTrackerTest {
         tracker.increment();
         tracker.increment();
 
-        assertEquals(3, tracker.getProcessed());
+        assertEquals(3, tracker.getProcessed().get());
 
         BatchProgressResponse response = tracker.toProgressResponse();
         assertEquals(30.0, response.getPercent());
@@ -42,15 +41,15 @@ class BatchProgressTrackerTest {
 
     @Test
     void tracker_complete_setsCompletedStatusAndHundredPercent() {
-        BatchProgressTracker tracker = new BatchProgressTracker(50);
+        BatchProgressTracker<BatchExecutionResponse> tracker = new BatchProgressTracker<>(50);
         tracker.increment();
-        org.example.dao.BatchExecutionResponse mockResult = new org.example.dao.BatchExecutionResponse();
+        BatchExecutionResponse mockResult = new BatchExecutionResponse();
         mockResult.setTotalSent(50);
         tracker.complete(mockResult);
 
         assertTrue(tracker.isCompleted());
 
-        BatchProgressResponse response = tracker.toProgressResponse();
+        BatchProgressResponse<BatchExecutionResponse> response = tracker.toProgressResponse();
         assertEquals("COMPLETED", response.getStatus());
         assertEquals(100.0, response.getPercent());
         assertNotNull(response.getResult());
@@ -87,7 +86,7 @@ class BatchProgressTrackerTest {
         assertTrue(finishLatch.await(5, TimeUnit.SECONDS));
         pool.shutdown();
 
-        assertEquals(totalExpected, tracker.getProcessed());
+        assertEquals(totalExpected, tracker.getProcessed().get());
 
         tracker.complete();
         BatchProgressResponse res = tracker.toProgressResponse();

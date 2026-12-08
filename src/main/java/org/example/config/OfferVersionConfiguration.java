@@ -2,17 +2,12 @@ package org.example.config;
 
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.poi.ss.usermodel.Cell;
-import org.apache.poi.ss.usermodel.CellType;
-import org.apache.poi.ss.usermodel.Row;
-import org.apache.poi.ss.usermodel.Sheet;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 
+import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -29,37 +24,49 @@ public class OfferVersionConfiguration {
     private final List<Long> testOfferVersionIds;
 
     public OfferVersionConfiguration(
-            @Value("${execution.offer-versions.path:${app.offer-versions.path:./config/offer-versions.xlsx}}") String path,
-            @Value("${execution.offer-versions.sheet-name:${app.offer-versions.sheet-name:Sheet1}}") String sheetName,
-            @Value("${execution.offer-versions.state-header:${app.offer-versions.state-header:STATE}}") String stateHeader,
-            @Value("${execution.offer-versions.offer-version-id-header:${app.offer-versions.offer-version-id-header:OFFER_VERSION_ID}}") String idHeader,
-            @Value("${execution.offer-versions.active-state:${app.offer-versions.active-state:1}}") int activeState,
-            @Value("${execution.offer-versions.test-state:${app.offer-versions.test-state:4}}") int testState) {
-        try (InputStream input = Files.newInputStream(Paths.get(path));
-             XSSFWorkbook workbook = new XSSFWorkbook(input)) {
-            Sheet sheet = workbook.getSheet(sheetName);
-            if (sheet == null) {
-                throw new IllegalArgumentException("Sheet not found: " + sheetName);
+            @Value("${execution.offer-versions.path:config/offer-versions.csv}") String path,
+            @Value("${execution.offer-versions.state-header:STATE}") String stateHeader,
+            @Value("${execution.offer-versions.offer-version-id-header:OFFER_VERSION_ID}") String idHeader,
+            @Value("${execution.offer-versions.active-state:1}") long activeState,
+            @Value("${execution.offer-versions.test-state:4}") long testState) {
+        Set<Long> activeIds = new LinkedHashSet<>();
+        Set<Long> testIds = new LinkedHashSet<>();
+
+        try (BufferedReader reader = Files.newBufferedReader(Paths.get(path), StandardCharsets.UTF_8)) {
+            String header = reader.readLine();
+            if (header == null) {
+                throw new IllegalArgumentException("Missing CSV header");
+            }
+            if (header.startsWith("\uFEFF")) {
+                header = header.substring(1);
             }
 
-            Row header = sheet.getRow(0);
-            int stateColumn = findColumn(header, stateHeader);
-            int idColumn = findColumn(header, idHeader);
-            Set<Long> activeIds = new LinkedHashSet<>();
-            Set<Long> testIds = new LinkedHashSet<>();
+            String delimiter = header.contains(",") ? "," : ";";
+            String[] columns = splitRow(header, delimiter, 1);
+            int stateColumn = findColumn(columns, stateHeader);
+            int idColumn = findColumn(columns, idHeader);
+            if (stateColumn == idColumn) {
+                throw new IllegalArgumentException("STATE and OFFER_VERSION_ID must use different columns");
+            }
 
-            for (Row row : sheet) {
-                if (row.getRowNum() == 0) {
+            String line;
+            int rowNumber = 1;
+            while ((line = reader.readLine()) != null) {
+                rowNumber++;
+                if (line.trim().isEmpty()) {
                     continue;
                 }
-                Long state = readInteger(row.getCell(stateColumn), stateHeader, row.getRowNum());
-                if (state == null || (state != activeState && state != testState)) {
+
+                String[] values = splitRow(line, delimiter, rowNumber);
+                String stateValue = values[stateColumn];
+                if (stateValue.isEmpty()) {
                     continue;
                 }
-                Long id = readInteger(row.getCell(idColumn), idHeader, row.getRowNum());
-                if (id == null) {
-                    throw new IllegalArgumentException("Missing " + idHeader + " at Excel row " + (row.getRowNum() + 1));
+                long state = readLong(stateValue, stateHeader, rowNumber);
+                if (state != activeState && state != testState) {
+                    continue;
                 }
+                long id = readLong(values[idColumn], idHeader, rowNumber);
                 if (state == activeState) {
                     activeIds.add(id);
                 }
@@ -67,49 +74,47 @@ public class OfferVersionConfiguration {
                     testIds.add(id);
                 }
             }
-
-            this.activeOfferVersionIds = Collections.unmodifiableList(new ArrayList<>(activeIds));
-            this.testOfferVersionIds = Collections.unmodifiableList(new ArrayList<>(testIds));
-            log.info("Loaded offer version IDs from {} sheet {}: active={}, test={}",
-                    path, sheetName, activeIds.size(), testIds.size());
         } catch (IOException | RuntimeException e) {
             throw new IllegalStateException("Cannot load offer versions from " + path + ": " + e.getMessage(), e);
         }
+
+        this.activeOfferVersionIds = Collections.unmodifiableList(new ArrayList<>(activeIds));
+        this.testOfferVersionIds = Collections.unmodifiableList(new ArrayList<>(testIds));
+        log.info("Loaded offer version IDs from {}: active={}, test={}", path, activeIds.size(), testIds.size());
     }
 
-    private int findColumn(Row header, String name) {
-        if (header != null) {
-            for (Cell cell : header) {
-                if (cell.getCellType() == CellType.STRING && name.equalsIgnoreCase(cell.getStringCellValue().trim())) {
-                    return cell.getColumnIndex();
-                }
+    private static String[] splitRow(String line, String delimiter, int rowNumber) {
+        String[] values = line.split(delimiter, -1);
+        if (values.length != 2) {
+            throw new IllegalArgumentException("Expected two columns at CSV row " + rowNumber);
+        }
+        for (int index = 0; index < values.length; index++) {
+            String value = values[index].trim();
+            if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+                value = value.substring(1, value.length() - 1).trim();
+            }
+            values[index] = value;
+        }
+        return values;
+    }
+
+    private static int findColumn(String[] columns, String name) {
+        for (int index = 0; index < columns.length; index++) {
+            if (name.equalsIgnoreCase(columns[index])) {
+                return index;
             }
         }
-        throw new IllegalArgumentException("Missing column " + name + " in Excel row 1");
+        throw new IllegalArgumentException("Missing column " + name + " in CSV header");
     }
 
-    private Long readInteger(Cell cell, String header, int rowIndex) {
-        if (cell == null) {
-            return null;
-        }
-        CellType type = cell.getCellType();
-        if (type == CellType.FORMULA) {
-            type = cell.getCachedFormulaResultType();
+    private static long readLong(String value, String column, int rowNumber) {
+        if (value.isEmpty()) {
+            throw new IllegalArgumentException("Missing " + column + " at CSV row " + rowNumber);
         }
         try {
-            switch (type) {
-                case BLANK:
-                    return null;
-                case NUMERIC:
-                    return BigDecimal.valueOf(cell.getNumericCellValue()).longValueExact();
-                case STRING:
-                    String value = cell.getStringCellValue().trim();
-                    return value.isEmpty() ? null : Long.valueOf(value);
-                default:
-                    throw new IllegalArgumentException("Expected an integer cell");
-            }
-        } catch (IllegalArgumentException | ArithmeticException e) {
-            throw new IllegalArgumentException("Invalid integer in " + header + " at Excel row " + (rowIndex + 1), e);
+            return Long.parseLong(value);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid integer in " + column + " at CSV row " + rowNumber, e);
         }
     }
 }

@@ -1,19 +1,14 @@
 package org.example.config;
 
-import org.apache.poi.ss.usermodel.Row;
-import org.apache.poi.ss.usermodel.Sheet;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.example.controller.OfferVersionController;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.io.IOException;
-import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -31,10 +26,10 @@ class OfferVersionConfigurationTest {
             .withUserConfiguration(OfferVersionConfiguration.class, OfferVersionController.class);
 
     @Test
-    void loadsBundledWorkbookWhenTheContextStarts() {
+    void loadsBundledCsvWhenTheContextStarts() {
         contextRunner.run(context -> {
-            assertThat(context.getEnvironment().getProperty("app.offer-versions.path"))
-                    .isEqualTo("./config/offer-versions.xlsx");
+            assertThat(context.getEnvironment().getProperty("execution.offer-versions.path"))
+                    .isEqualTo("config/offer-versions.csv");
             OfferVersionConfiguration configuration = context.getBean(OfferVersionConfiguration.class);
             assertThat(configuration.getActiveOfferVersionIds()).containsExactly(
                     7L, 8L, 9L, 10L, 11L, 12L, 13L, 15L, 17L, 19L, 21L, 23L,
@@ -43,30 +38,25 @@ class OfferVersionConfigurationTest {
         });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"app.offer-versions.", "execution.offer-versions."})
-    void usesConfiguredSheetHeadersAndStates(String prefix) throws IOException {
-        Path file = tempDir.resolve("offer versions.xlsx");
-        try (XSSFWorkbook workbook = new XSSFWorkbook(); OutputStream output = Files.newOutputStream(file)) {
-            Sheet sheet = workbook.createSheet("Offers");
-            Row header = sheet.createRow(0);
-            header.createCell(2).setCellValue("status");
-            header.createCell(8).setCellValue("version");
-            addOffer(sheet, 1, 2, "100");
-            addOffer(sheet, 2, 3, "200");
-            addOffer(sheet, 3, 5, "ignored");
-            addOffer(sheet, 4, 2, "100");
-            addOffer(sheet, 6, 3, "201");
-            workbook.write(output);
-        }
+    @Test
+    void invalidOfferIdReportsCsvRowNumber() throws IOException {
+        Path file = writeCsv("STATE,OFFER_VERSION_ID\n5,ignored\n1,7.5\n");
+        contextRunner.withPropertyValues("execution.offer-versions.path=" + file.toAbsolutePath())
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasRootCauseMessage("For input string: \"7.5\"")
+                        .hasStackTraceContaining("Invalid integer in OFFER_VERSION_ID at CSV row 3"));
+    }
 
+    @Test
+    void usesConfiguredHeadersAndStatesWithExcelCsv() throws IOException {
+        Path file = writeCsv("\uFEFF\" version \";\"status\"\r\n"
+                + "\"100\";2\r\n200;3\r\nignored;5\r\n100;2\r\n\r\n201;3\r\n");
         contextRunner.withPropertyValues(
-                prefix + "path=" + file.toAbsolutePath(),
-                prefix + "sheet-name=Offers",
-                prefix + "state-header=STATUS",
-                prefix + "offer-version-id-header=VERSION",
-                prefix + "active-state=2",
-                prefix + "test-state=3"
+                "execution.offer-versions.path=" + file.toAbsolutePath(),
+                "execution.offer-versions.state-header=STATUS",
+                "execution.offer-versions.offer-version-id-header=VERSION",
+                "execution.offer-versions.active-state=2",
+                "execution.offer-versions.test-state=3"
         ).run(context -> {
             OfferVersionConfiguration configuration = context.getBean(OfferVersionConfiguration.class);
             assertThat(configuration.getActiveOfferVersionIds()).containsExactly(100L);
@@ -78,9 +68,7 @@ class OfferVersionConfigurationTest {
         });
     }
 
-    private void addOffer(Sheet sheet, int rowIndex, int state, String id) {
-        Row row = sheet.createRow(rowIndex);
-        row.createCell(2).setCellValue(state);
-        row.createCell(8).setCellValue(id);
+    private Path writeCsv(String content) throws IOException {
+        return Files.write(tempDir.resolve("offer versions.csv"), content.getBytes(StandardCharsets.UTF_8));
     }
 }

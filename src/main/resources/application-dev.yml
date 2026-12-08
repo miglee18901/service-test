@@ -44,3 +44,11 @@ test-case:
     blocked-value-characteristics:
       "600100Msisdn": [ "3000", "3001" ]
       "600000BalType": [ "3000", "3001" ]
+
+execution:
+  offer-versions:
+    path: config/offer-versions.csv
+    state-header: STATE
+    offer-version-id-header: OFFER_VERSION_ID
+    active-state: 1
+    test-state: 4
