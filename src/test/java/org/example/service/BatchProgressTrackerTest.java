@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class BatchProgressTrackerTest {
 
     @Test
-    void tracker_initialState_returnsZeroPercentAndRunning() {
+    void toProgressResponse_initialState_returnsZeroPercentAndRunning() {
         BatchProgressTracker tracker = new BatchProgressTracker(100);
         assertEquals(100, tracker.getTotal());
         assertEquals(0, tracker.getProcessed().get());
@@ -26,7 +26,7 @@ class BatchProgressTrackerTest {
     }
 
     @Test
-    void tracker_increments_calculatesCorrectPercent() {
+    void toProgressResponse_threeOfTenIncrements_returnsThirtyPercentAndRunning() {
         BatchProgressTracker tracker = new BatchProgressTracker(10);
         tracker.increment();
         tracker.increment();
@@ -40,7 +40,7 @@ class BatchProgressTrackerTest {
     }
 
     @Test
-    void tracker_complete_setsCompletedStatusAndHundredPercent() {
+    void complete_partialProgressWithResult_reportsCompletedWithResult() {
         BatchProgressTracker<BatchExecutionResponse> tracker = new BatchProgressTracker<>(50);
         tracker.increment();
         BatchExecutionResponse mockResult = new BatchExecutionResponse();
@@ -57,7 +57,7 @@ class BatchProgressTrackerTest {
     }
 
     @Test
-    void tracker_concurrentIncrements_atomicAccuracy() throws Exception {
+    void increment_concurrentCalls_countsEveryIncrement() throws Exception {
         int numThreads = 20;
         int incrementsPerThread = 500;
         int totalExpected = numThreads * incrementsPerThread;

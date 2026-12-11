@@ -261,7 +261,7 @@ class DynamicCronjobSchedulerServiceTest {
     }
 
     @Test
-    void cancelAll_cancelsEveryTaskAndClearsRegistry() {
+    void cancelAll_scheduledTasks_cancelsTasksAndClearsRegistry() {
         Cronjob first = cronjob(1L, "*/5 * * * * *");
         Cronjob second = cronjob(2L, "*/10 * * * * *");
         @SuppressWarnings("unchecked")

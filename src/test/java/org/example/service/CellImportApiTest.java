@@ -63,7 +63,7 @@ class CellImportApiTest {
 
     @Test
     @SuppressWarnings({"unchecked", "rawtypes"})
-    void controllerPartitionsTenFilesIntoThreeGroupsWithSameSession() throws Exception {
+    void importCellAndExecutes_tenFilesAndThreeWorkers_dispatchesThreeGroupsWithSameSession() throws Exception {
         MockMultipartHttpServletRequestBuilder request = multipart("/cell_info_imports");
         for (int i = 0; i < 10; i++) request.file(file(i));
         mvc.perform(request.param("sessionId", "same-session").param("insertOption", "1").param("numOfThread", "3"))
@@ -83,7 +83,7 @@ class CellImportApiTest {
     }
 
     @Test
-    void invalidThreadCountUsesExactResponseAndDoesNotDispatch() throws Exception {
+    void importCellAndExecutes_invalidThreadCount_rejectsRequestWithoutDispatch() throws Exception {
         mvc.perform(multipart("/cell_info_imports").file(file(1)).param("sessionId", "bad")
                         .param("insertOption", "1").param("numOfThread", "0"))
                 .andExpect(status().isBadRequest()).andExpect(content().string("Number of thread invalid!"));
@@ -92,7 +92,7 @@ class CellImportApiTest {
     }
 
     @Test
-    void workerCountIsCappedByFileCountWithoutInventedThreadLimit() throws Exception {
+    void importCellAndExecutes_moreWorkersThanFiles_capsWorkersAtFileCount() throws Exception {
         mvc.perform(multipart("/cell_info_imports").file(file(0)).file(file(1)).param("sessionId", "two")
                         .param("insertOption", "1").param("numOfThread", "100"))
                 .andExpect(status().isNoContent());
@@ -100,7 +100,7 @@ class CellImportApiTest {
     }
 
     @Test
-    void progressEndpointDelegatesDirectlyToOriginalService() throws Exception {
+    void getSessionProgress_sessionId_delegatesToServiceAndReturnsProgress() throws Exception {
         when(service.getPercentStatus("poll")).thenReturn(new PercentStatusDto(true, 2, null));
         mvc.perform(get("/progress").param("sessionId", "poll"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.aliveStatus").value(true))
@@ -110,7 +110,7 @@ class CellImportApiTest {
     }
 
     @Test
-    void bytesAreReadBeforeAnyAsyncCall() {
+    void importCellAndExecutes_unreadableFile_throwsBeforeDispatch() {
         MockMultipartFile unreadable = new MockMultipartFile("files", "bad.txt", "text/plain", new byte[]{1}) {
             @Override public byte[] getBytes() throws IOException { throw new IOException("read failed"); }
         };
@@ -121,7 +121,7 @@ class CellImportApiTest {
     }
 
     @Test
-    void asyncWrapperCallsServiceSequentiallyWithUnchangedSession() {
+    void executeLoadCellData_filesInOneWorker_callsServiceSequentiallyWithSameSession() {
         CellInfoServiceAsync wrapper = new CellInfoServiceAsync(service);
         byte[] first = {1};
         byte[] second = {2};
@@ -135,7 +135,7 @@ class CellImportApiTest {
     }
 
     @Test
-    void serviceExceptionCountsFinishedFileAndContinuesToNextFile() {
+    void executeLoadCellData_serviceException_countsFailedFileAndContinues() {
         doThrow(new IllegalStateException("failure")).when(service)
                 .executeLoadCellData(eq("shared"), eq("a.txt"), any(), eq(1), eq(7), eq("operator"));
         new CellInfoServiceAsync(service).executeLoadCellData(
@@ -150,7 +150,7 @@ class CellImportApiTest {
     }
 
     @Test
-    void realAsyncProxyRunsThreeGroupsAndReturnsBeforeProcessingFinishes() throws Exception {
+    void importCellAndExecutes_threeWorkerGroups_returnsBeforeProcessingFinishes() throws Exception {
         CountDownLatch started = new CountDownLatch(3);
         CountDownLatch release = new CountDownLatch(1);
         CountDownLatch completed = new CountDownLatch(10);

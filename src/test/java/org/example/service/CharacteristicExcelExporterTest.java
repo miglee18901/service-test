@@ -23,7 +23,7 @@ class CharacteristicExcelExporterTest {
             "Tên đặc tính", "Giá trị mặc định", "apiName", "Mô tả");
 
     @Test
-    void screenshotLayoutIncludesTwoHeaderLevelsStylesWidthsAndMetadata() throws Exception {
+    void exportGeoNetZoneDataTest_characteristicWithMetadata_writesHeadersStylesAndWidths() throws Exception {
         try (ByteArrayInputStream input = export(Collections.emptyList()); HSSFWorkbook workbook = new HSSFWorkbook(input)) {
             Sheet sheet = workbook.getSheetAt(0);
             assertEquals(4, sheet.getPhysicalNumberOfRows());
@@ -62,7 +62,7 @@ class CharacteristicExcelExporterTest {
     }
 
     @Test
-    void screenshotPosIndexSwitchSelectsTheExpectedStartingColumns() throws Exception {
+    void exportGeoNetZoneDataTest_treesWithDifferentPositionIndexes_placesTreesInMatchingColumns() throws Exception {
         List<Tree> trees = Arrays.asList(node("eight", 8), node("six", 6), node("four", 4), node("two", 2), node("action", 12));
         try (ByteArrayInputStream input = export(trees); HSSFWorkbook workbook = new HSSFWorkbook(input)) {
             Sheet sheet = workbook.getSheetAt(0);
@@ -76,7 +76,7 @@ class CharacteristicExcelExporterTest {
     }
 
     @Test
-    void exportMethodsSelectDifferentLayoutsForTheSameCharacteristic() throws Exception {
+    void exportGeoNetZoneDataWithCharspecValue_characteristicWithValue_addsColumnComparedWithStandardExport() throws Exception {
         CharacteristicOfVersionDTO dto = new CharacteristicOfVersionDTO(42L, 1, 99L,
                 "Name", null, null, "Description", "value");
         List<Tree> trees = Collections.singletonList(node("action", 12));
@@ -99,7 +99,7 @@ class CharacteristicExcelExporterTest {
     }
 
     @Test
-    void valueLayoutKeepsTheColumnWhenTheValueIsNullOrEmpty() throws Exception {
+    void exportGeoNetZoneDataWithCharspecValue_nullOrEmptyValue_keepsValueColumn() throws Exception {
         for (String value : Arrays.asList(null, "")) {
             CharacteristicOfVersionDTO dto = new CharacteristicOfVersionDTO(42L, 1, 99L,
                     "Name", null, null, "Description", value);
@@ -115,7 +115,7 @@ class CharacteristicExcelExporterTest {
     }
 
     @Test
-    void nullOptionalMetadataIsBlankAndNodeTextIsNotConvertedToFormula() throws Exception {
+    void exportGeoNetZoneDataTest_nullMetadataAndFormulaLikeNodeText_writesBlankMetadataAndLiteralText() throws Exception {
         CharacteristicOfVersionDTO dto = new CharacteristicOfVersionDTO(42L, 1, 99L, "Tên đặc tính");
         try (ByteArrayInputStream input = ExcelUtils.ExcelUtilsForTask.exportGeoNetZoneDataTest(dto,
                 Collections.emptyList(), "ListCharacteristic", "List Characteristic ");
@@ -134,7 +134,7 @@ class CharacteristicExcelExporterTest {
     }
 
     @Test
-    void screenshotRendererWritesEachNodeOnItsOwnRowAndMergesParentAcrossItsSubtree() throws Exception {
+    void exportGeoNetZoneDataTest_nestedTree_writesSeparateRowsAndMergesParentCells() throws Exception {
         Tree root = node("root", 8);
         root.setTemplates(Arrays.asList(node("a", 8), node("b", 8)));
         try (ByteArrayInputStream input = export(Arrays.asList(root, node("next", 8))); HSSFWorkbook workbook = new HSSFWorkbook(input)) {
@@ -150,7 +150,7 @@ class CharacteristicExcelExporterTest {
     }
 
     @Test
-    void categoriesNodesAreTransparentAndDoNotConsumeRowsOrShiftChildColumns() throws Exception {
+    void exportGeoNetZoneDataTest_categoryNodes_placesChildrenWithoutExtraRowsOrColumns() throws Exception {
         Tree category = node("hidden wrapper", 8);
         category.setTreeType("categories");
         category.setTemplates(Arrays.asList(node("a", 8), node("b", 8)));
@@ -167,7 +167,7 @@ class CharacteristicExcelExporterTest {
     }
 
     @Test
-    void emptyCellScanMergesWhitespaceMissingCellsAndTrailingRunButPreservesValuesAndExistingRanges() throws Exception {
+    void mergeEmptyCells_mixedEmptyAndPopulatedCells_mergesOnlyUnoccupiedRanges() throws Exception {
         try (HSSFWorkbook workbook = new HSSFWorkbook()) {
             Sheet sheet = workbook.createSheet();
             sheet.createRow(3).createCell(5).setCellValue("first");

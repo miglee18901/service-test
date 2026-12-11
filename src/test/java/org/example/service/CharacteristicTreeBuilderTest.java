@@ -17,7 +17,7 @@ class CharacteristicTreeBuilderTest {
             new OfferTemplateVersionCharspecUseService(new MockOfferTemplateVersionCharspecUseRepository());
 
     @Test
-    void groupsDuplicatePathsInInsertionOrderAndRecursesWithinEachParent() {
+    void buildTree_duplicatePaths_groupsNodesInInsertionOrderWithinEachParent() {
         List<Object[]> rows = Arrays.asList(
                 new Object[]{2L, "second", 20L, "child-a"},
                 new Object[]{1L, "first", 20L, "different-parent-child"},
@@ -38,7 +38,7 @@ class CharacteristicTreeBuilderTest {
     }
 
     @Test
-    void sixLevelsReceiveScreenshotTypesAndNumericIdsAreConvertedToLong() {
+    void buildTree_sixLevelPath_assignsNodeTypesAndConvertsIdsToLong() {
         Object[] row = {new BigDecimal("1"), "a", 2, "p", 3L, "b", 4L, "f", 5L, "r", 6L, "n"};
         Tree node = service.buildTree(Collections.singletonList(row), 0, 1).get(0);
         String[] types = {"action", "PC", "Block", "Rating filter", "Rate table", "Normalize"};
@@ -52,7 +52,7 @@ class CharacteristicTreeBuilderTest {
     }
 
     @Test
-    void nullAndEmptyRowsStopAndNullIdsRemainAGroupAsInScreenshot() {
+    void buildTree_nullOrEmptyRowsAndNullIds_ignoresEmptyInputAndGroupsNullIds() {
         assertTrue(service.buildTree(null, 0, 1).isEmpty());
         assertTrue(service.buildTree(Collections.emptyList(), 0, 1).isEmpty());
         assertTrue(service.buildTree(Collections.singletonList(new Object[0]), 0, 1).isEmpty());

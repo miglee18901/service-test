@@ -47,7 +47,7 @@ class CellInfoServiceTest {
 
     @Test
     @SuppressWarnings({"unchecked", "rawtypes"})
-    void fallbackReadsOriginalBytesWhileIntermediateFileIsFiltered() throws Exception {
+    void executeLoadCellData_fallbackMode_readsOriginalBytesAndWritesFilteredFile() throws Exception {
         load("s1", "100|name|1\n100|duplicate|1\n200|unknown|99\nbroken\n\n300|name|2\n", 1);
         ArgumentCaptor<List<ZoneData>> rows = ArgumentCaptor.forClass((Class) List.class);
         verify(gateway).saveZoneDataBatch(rows.capture());
@@ -66,7 +66,7 @@ class CellInfoServiceTest {
 
     @Test
     @SuppressWarnings({"unchecked", "rawtypes"})
-    void geoNetZoneBranchSetsBothCellFieldsAndZone() {
+    void executeLoadCellData_geoNetZoneInput_setsCellFieldsAndZone() {
         load("geo", "123|name|2\n", CellInfoService.GEO_NET_ZONE_OPTION);
         ArgumentCaptor<List<GeoNetZone>> rows = ArgumentCaptor.forClass((Class) List.class);
         verify(gateway).saveGeoNetZoneBatch(rows.capture());
@@ -78,7 +78,7 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void localInfileBranchUsesFilteredFile() throws Exception {
+    void executeLoadCellData_localInfileMode_importsFilteredFile() throws Exception {
         service = new CellInfoService(gateway, directory.resolve("input").toString(),
                 directory.resolve("output").toString(), true);
         load("local", "100|name|1\n100|duplicate|1\n200|unknown|99\n", 1);
@@ -90,7 +90,7 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void batchSaveFailureStillCountsAsFinishedFile() {
+    void executeLoadCellData_batchSaveFailure_countsFinishedFile() {
         doThrow(new IllegalStateException("mock insert failed")).when(gateway).saveZoneDataBatch(anyList());
         load("caught", "100|name|1\n", 1);
         PercentStatusDto status = service.getPercentStatus("caught");
@@ -101,7 +101,7 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void localInfileFailureStillCountsAsFinishedFile() throws Exception {
+    void executeLoadCellData_localInfileFailure_countsFinishedFile() throws Exception {
         service = new CellInfoService(gateway, directory.resolve("input").toString(),
                 directory.resolve("output").toString(), true);
         doThrow(new java.io.IOException("mock local-infile failure")).when(gateway).loadCellDataFromFile(anyString(), anyInt());
@@ -114,7 +114,7 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void blankInputCountsAsFinishedFile() {
+    void executeLoadCellData_blankInput_countsFinishedFile() {
         load("empty", " \n\n", 1);
         PercentStatusDto status = service.getPercentStatus("empty");
         assertFalse(status.isAliveStatus());
@@ -124,7 +124,7 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void nullPrincipalStillCountsFinishedFileWithoutWritingInput() {
+    void executeLoadCellData_nullPrincipal_countsFinishedFileWithoutWritingInput() {
         service.startFileProgress("auth", 1);
         new CellInfoServiceAsync(service).executeLoadCellData("auth", java.util.Collections.singletonList("cells.txt"),
                 java.util.Collections.singletonList(new byte[]{1}), 1, null, 7);
@@ -136,7 +136,7 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void completedLoadPollingReturnsFinalResultThenClosesSessionWithoutDatabaseFallback() {
+    void getPercentStatus_completedLoad_returnsFinalResultAndClosesSession() {
         load("poll", "100|name|1\n", 1);
         assertTrue(progressMap().containsKey("poll"));
         PercentStatusDto completed = service.getPercentStatus("poll");
@@ -151,7 +151,7 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void metadataDoesNotInventFileProgressWhenCountersAreMissing() {
+    void getPercentStatus_metadataWithoutFileCounters_returnsZeroPercent() {
         CellSessionInfo session = new CellSessionInfo();
         session.setSessionId("metadata");
         session.setActionType(CellSessionInfoActionType.LOAD);
@@ -164,7 +164,7 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void inactiveProgressReturnsNotAliveAndPreservesMessage() {
+    void getPercentStatus_inactiveProgress_returnsInactiveStatusWithMessage() {
         progressMap().put("inactive", new ProgressInfo(2, 4, false, CellSessionInfoActionType.LOAD, false, "error"));
         PercentStatusDto status = service.getPercentStatus("inactive");
         assertFalse(status.isAliveStatus());
@@ -173,7 +173,7 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void fourFinishedFilesDoNotMeanAllFilesAreFinished() {
+    void getPercentStatus_fourOfTenFilesFinished_returnsFortyPercentAndKeepsSession() {
         service.startFileProgress("ten", 10);
         assertTrue(service.getPercentStatus("ten").isAliveStatus());
         for (int i = 0; i < 4; i++) service.completeFile("ten", "file-" + i);
@@ -185,7 +185,7 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void rollbackPercentageAndRemovalMatchScreenshot() {
+    void getPercentStatus_rollbackProgress_returnsPercentageAndRemovesCompletedSession() {
         ProgressInfo progress = new ProgressInfo(2, 4, true, CellSessionInfoActionType.ROLLBACK, true, null);
         progressMap().put("rollback", progress);
         assertEquals(50, service.getPercentStatus("rollback").getPercent());
@@ -198,20 +198,20 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void zeroTotalReturnsZeroInsteadOfDividingByZero() {
+    void getPercentStatus_zeroTotal_returnsZeroPercent() {
         progressMap().put("zero", new ProgressInfo(1, 0, true, CellSessionInfoActionType.ROLLBACK, true, null));
         assertEquals(0, service.getPercentStatus("zero").getPercent());
     }
 
     @Test
-    void directLoaderDoesNotInitializeOrIncrementProgress() {
+    void executeLoadCellData_directCallWithoutProgress_leavesProgressUninitialized() {
         service.executeLoadCellData("direct", "file.txt", bytes("100|name|1\n"), 1, 7, "operator");
         assertFalse(progressMap().containsKey("direct"));
         assertEquals(0, service.getPercentStatus("direct").getPercent());
     }
 
     @Test
-    void directLoaderPreservesFileCountersUntilWorkerCountsCompletion() {
+    void executeLoadCellData_directCallWithProgress_preservesFileCounters() {
         service.startFileProgress("shared", 2);
         ProgressInfo progress = progressMap().get("shared");
         service.executeLoadCellData("shared", "first.txt", bytes("100|name|1\n"), 1, 7, "operator");
@@ -228,7 +228,7 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void uploadProgressCountsFinishedFilesIncludingEmptyAndFailedFiles() {
+    void executeLoadCellData_mixedFileOutcomes_countsEmptyAndFailedFilesAsFinished() {
         service.startFileProgress("upload", 3);
         ProgressInfo progress = progressMap().get("upload");
         assertEquals(3, progress.totalRecords);
@@ -255,7 +255,7 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void successfulFileAfterFailureDoesNotClearErrorAndFinalPollReturnsItBeforeClosing() {
+    void getPercentStatus_successfulFileAfterFailure_returnsPreservedErrorBeforeClosing() {
         service.startFileProgress("mixed", 2);
         CellInfoServiceAsync worker = new CellInfoServiceAsync(service);
         worker.executeLoadCellData("mixed", java.util.Collections.singletonList("empty.txt"),
@@ -274,7 +274,7 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void nullDomainReportsFailureWithoutMessageAndStillCountsCompletion() {
+    void executeLoadCellData_nullDomain_reportsFailureWithoutMessageAndCountsCompletion() {
         service.startFileProgress("domain", 1);
         new CellInfoServiceAsync(service).executeLoadCellData("domain", java.util.Collections.singletonList("cells.txt"),
                 java.util.Collections.singletonList(bytes("100|name|1\n")), 1, "operator", null);
@@ -286,7 +286,7 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void transactionFailureEscapingLoaderReportsErrorAndCountsRemainingFiles() {
+    void executeLoadCellData_transactionFailure_reportsErrorAndContinuesProcessing() {
         CellInfoService proxy = spy(service);
         proxy.startFileProgress("transaction", 2);
         doThrow(new IllegalStateException("commit failed")).when(proxy)
@@ -301,7 +301,7 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void fileIsCountedOnlyAfterServiceCallReturns() {
+    void executeLoadCellData_serviceCallInProgress_waitsForReturnBeforeCountingFile() {
         service.startFileProgress("waiting", 1);
         doAnswer(call -> {
             assertEquals(0, service.getPercentStatus("waiting").getPercent());
@@ -313,7 +313,7 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void tenFilesWithSharedSessionUpdateTheirOwnSavedMetadataWithoutSingleResultLookup() {
+    void executeLoadCellData_tenFilesInSharedSession_updatesMetadataForEachFile() {
         // Real JPA throws here when several per-file rows have the same sessionId.
         doThrow(new javax.persistence.NonUniqueResultException("query returned 10 rows"))
                 .when(gateway).findBySessionId("multi");
@@ -343,7 +343,7 @@ class CellInfoServiceTest {
     }
 
     @Test
-    void concurrentWorkersCountEveryFileAndLogOrderedTotals() throws Exception {
+    void completeFile_concurrentWorkers_countsEveryFileAndLogsOrderedTotals() throws Exception {
         Logger logger = (Logger) LoggerFactory.getLogger(CellInfoService.class);
         ListAppender<ILoggingEvent> logs = new ListAppender<>();
         logs.start();

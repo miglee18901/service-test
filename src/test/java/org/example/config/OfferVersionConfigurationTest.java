@@ -26,7 +26,7 @@ class OfferVersionConfigurationTest {
             .withUserConfiguration(OfferVersionConfiguration.class, OfferVersionController.class);
 
     @Test
-    void loadsBundledCsvWhenTheContextStarts() {
+    void offerVersionConfiguration_bundledCsv_loadsIdsAtStartup() {
         contextRunner.run(context -> {
             assertThat(context.getEnvironment().getProperty("execution.offer-versions.path"))
                     .isEqualTo("config/offer-versions.csv");
@@ -39,7 +39,7 @@ class OfferVersionConfigurationTest {
     }
 
     @Test
-    void invalidOfferIdReportsCsvRowNumber() throws IOException {
+    void offerVersionConfiguration_invalidOfferId_reportsCsvRowNumber() throws IOException {
         Path file = writeCsv("STATE,OFFER_VERSION_ID\n5,ignored\n1,7.5\n");
         contextRunner.withPropertyValues("execution.offer-versions.path=" + file.toAbsolutePath())
                 .run(context -> assertThat(context.getStartupFailure())
@@ -48,7 +48,7 @@ class OfferVersionConfigurationTest {
     }
 
     @Test
-    void usesConfiguredHeadersAndStatesWithExcelCsv() throws IOException {
+    void offerVersionConfiguration_configuredCsvHeadersAndStates_groupsMatchingIds() throws IOException {
         Path file = writeCsv("\uFEFF\" version \";\"status\"\r\n"
                 + "\"100\";2\r\n200;3\r\nignored;5\r\n100;2\r\n\r\n201;3\r\n");
         contextRunner.withPropertyValues(

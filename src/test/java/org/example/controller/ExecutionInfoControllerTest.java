@@ -17,7 +17,7 @@ import static org.mockito.Mockito.mock;
 
 class ExecutionInfoControllerTest {
     @Test
-    void executeBatch_delegatesAndUsesResponseHttpStatus() throws Exception {
+    void executeBatch_unauthorizedServiceResponse_returnsUnauthorized() throws Exception {
         org.example.service.BatchExecutionService batch = mock(org.example.service.BatchExecutionService.class);
         org.example.dao.BatchExecutionResponse response = new org.example.dao.BatchExecutionResponse();
         response.setStatus(401);

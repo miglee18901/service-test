@@ -43,7 +43,7 @@ class BatchExecutionServiceTest {
     }
 
     @Test
-    void executeBatch_usesScreenshotPartitioningAndCleansTrackingMaps() throws Exception {
+    void executeBatch_validBatch_partitionsRequestsAndClearsTracking() throws Exception {
         BatchExecutionRequest request = request(8);
         request.setNumOfThread(100);
         BatchExecutionResponse response = service.executeBatch(request, "operator");
@@ -62,7 +62,7 @@ class BatchExecutionServiceTest {
     }
 
     @Test
-    void executeBatch_mixedHttpAndResultFailuresKeepSuccessReturnCode() {
+    void executeBatch_mixedHttpAndResultFailures_keepsSuccessReturnCode() {
         BatchExecutionRequest request = request(4);
         request.getListBatchParam().get(1).setMockSuccess(false);
         request.getListBatchParam().get(2).setMockHttpStatus(401);
@@ -80,7 +80,7 @@ class BatchExecutionServiceTest {
     }
 
     @Test
-    void executeBatch_tokenFailureReturnsBeforeRegisteringAndCanRetry() {
+    void executeBatch_tokenFailure_leavesTrackingEmptyAndAllowsRetry() {
         BatchExecutionRequest request = request(1);
         request.getAuthServer().setTokenAvailable(false);
         BatchExecutionResponse response = service.executeBatch(request, "operator");
@@ -94,7 +94,7 @@ class BatchExecutionServiceTest {
     }
 
     @Test
-    void invalidRequests_areRejectedByConditionCheck() {
+    void executeBatch_invalidRequests_rejectsRequests() {
         assertEquals(400, service.executeBatch(null, "operator").getStatus());
         assertEquals(400, service.executeBatch(request(0), "operator").getStatus());
         BatchExecutionRequest request = request(1);
@@ -107,7 +107,7 @@ class BatchExecutionServiceTest {
     }
 
     @Test
-    void emptyOrMismatchedParamMaps_areSkippedAsInScreenshots() {
+    void executeBatch_emptyOrMismatchedParameterMaps_skipsRequests() {
         BatchExecutionRequest request = request(2);
         request.getListBatchParam().get(0).setParamMap(Collections.emptyMap());
         request.getListBatchParam().get(1).getParamMap().put("extra", "value");
@@ -121,7 +121,7 @@ class BatchExecutionServiceTest {
     }
 
     @Test
-    void worker_buildsCommandClonesParametersAndRecordsTpsAndFinishState() throws Exception {
+    void call_validCommands_recordsThroughputAndFinishesWithClonedParameters() throws Exception {
         BatchExecutionRequest request = request(2);
         ExecuteObj execution = executeObj(request);
         TpsEntity tps = execution.getTpsEntity();
@@ -137,7 +137,7 @@ class BatchExecutionServiceTest {
     }
 
     @Test
-    void executeSingle_handlesInvalidServerAndTransportException() {
+    void executeBatch_invalidServerOrTransportException_recordsFailureDetails() {
         BatchExecutionRequest request = request(1);
         request.getServer().setHost("invalid-host");
         BatchExecutionResponse response = service.executeBatch(request, "operator");
@@ -151,7 +151,7 @@ class BatchExecutionServiceTest {
     }
 
     @Test
-    void worker_buildExceptionResetsTotalMsgAsInScreenshot() throws Exception {
+    void call_invalidCommandXml_recordsFailureAndResetsSentCount() throws Exception {
         BatchExecutionRequest request = request(1);
         request.getCommand().setCode("<request>");
         ExecuteObj completed = new MultiRestCallable("bad_xml", executeObj(request)).call();
@@ -163,7 +163,7 @@ class BatchExecutionServiceTest {
     }
 
     @Test
-    void manager_isSingletonChecksUsernameAndRequiresInitializedResponse() {
+    void executeBatch_userWithActiveBatch_returnsConflict() {
         ThreadExecuteManager manager = ThreadExecuteManager.getInstance();
         assertSame(manager, ThreadExecuteManager.getInstance());
         assertNull(manager.addThreads("missing", Collections.emptyList()));
@@ -175,7 +175,7 @@ class BatchExecutionServiceTest {
     }
 
     @Test
-    void writeLogFailure_setsFailAndStillClearsMaps() throws Exception {
+    void executeBatch_logWriteFailure_returnsFailureAndClearsTracking() throws Exception {
         Path file = Files.createTempFile(directory, "file", ".txt");
         OcsToolBatchExecutionService failing = new OcsToolBatchExecutionService(properties,
                 new MockBatchExecutionClient(), validators.getValidator(), new ObjectMapper(), file.toString());
@@ -186,7 +186,7 @@ class BatchExecutionServiceTest {
     }
 
     @Test
-    void xmlHelper_substitutesEscapedValuesAndHeaders() {
+    void convertXmlToCommandRequest_xmlWithEscapedParameters_preservesValuesAndHeaders() {
         OcsVcParameterDTO parameter = new OcsVcParameterDTO();
         parameter.setName("msisdn");
         parameter.setValueString("a&b<c>");
@@ -201,7 +201,7 @@ class BatchExecutionServiceTest {
     }
 
     @Test
-    void executeBatch_tracksProgressUntilCompleted() {
+    void executeBatch_validBatch_retainsCompletedProgress() {
         BatchExecutionRequest request = request(6);
         BatchExecutionResponse response = service.executeBatch(request, "operator");
         assertEquals(200, response.getStatus());

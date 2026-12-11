@@ -37,7 +37,7 @@ class CharacteristicExportApiTest {
     }
 
     @Test
-    void exportIncludesActionHierarchyAndThreeRequestedBranchesWithoutStandalonePcBlockQueries() throws Exception {
+    void exportObjectCharspecUses_actionWithThreeBranches_exportsHierarchyWithoutStandalonePcBlockQueries() throws Exception {
         MvcResult response = mvc.perform(get("/42/export").param("offerTemplateVersionId", "99"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("application/vnd.ms-excel"))
@@ -99,7 +99,7 @@ class CharacteristicExportApiTest {
     }
 
     @Test
-    void characteristicValueAddsAColumnAndShiftsAllTreeBranches() throws Exception {
+    void exportObjectCharspecUsesWithValue_characteristicWithValue_addsValueColumnAndShiftsTreeBranches() throws Exception {
         MvcResult response = mvc.perform(get("/43/export-with-value").param("offerTemplateVersionId", "99"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("application/vnd.ms-excel"))
@@ -139,7 +139,7 @@ class CharacteristicExportApiTest {
     }
 
     @Test
-    void valueEndpointKeepsTheColumnWhenTheCharacteristicValueIsMissing() throws Exception {
+    void exportObjectCharspecUsesWithValue_missingValue_keepsValueColumn() throws Exception {
         for (String value : Arrays.asList(null, "")) {
             doReturn(new CharacteristicOfVersionDTO(43L, 1, 99L,
                     "Name", null, null, "Description", value)).when(repository).chooseCharacteristic(43L, 1, 99L);
@@ -155,7 +155,7 @@ class CharacteristicExportApiTest {
     }
 
     @Test
-    void legacyEndpointOmitsTheColumnWhenTheCharacteristicValueExists() throws Exception {
+    void exportObjectCharspecUses_characteristicWithValue_omitsValueColumn() throws Exception {
         MvcResult response = mvc.perform(get("/43/export").param("offerTemplateVersionId", "99"))
                 .andExpect(status().isOk()).andReturn();
         try (HSSFWorkbook workbook = new HSSFWorkbook(new ByteArrayInputStream(response.getResponse().getContentAsByteArray()))) {
@@ -167,7 +167,7 @@ class CharacteristicExportApiTest {
     }
 
     @Test
-    void missingOrInvalidVersionAndInvalidPathReturnBadRequestWithoutExport() throws Exception {
+    void exportObjectCharspecUses_invalidPathOrVersion_returnsBadRequestWithoutExport() throws Exception {
         mvc.perform(get("/42/export")).andExpect(status().isBadRequest());
         mvc.perform(get("/42/export").param("offerTemplateVersionId", "abc")).andExpect(status().isBadRequest());
         mvc.perform(get("/abc/export").param("offerTemplateVersionId", "99")).andExpect(status().isBadRequest());
@@ -178,7 +178,7 @@ class CharacteristicExportApiTest {
     }
 
     @Test
-    void threeRequestedBranchesAreExportedEvenWhenBaseActionTreeIsEmpty() throws Exception {
+    void exportObjectCharspecUses_emptyActionTree_exportsThreeRequestedBranches() throws Exception {
         doReturn(java.util.Collections.emptyList()).when(repository).findTreeData(42L, 1);
         MvcResult response = mvc.perform(get("/42/export").param("offerTemplateVersionId", "99"))
                 .andExpect(status().isOk()).andReturn();
@@ -200,7 +200,7 @@ class CharacteristicExportApiTest {
     }
 
     @Test
-    void exporterFailurePropagatesInsteadOfReturningAnExcelSuccessResponse() throws Exception {
+    void exportObjectCharspecUses_exporterFailure_propagatesException() throws Exception {
         OfferTemplateVersionCharspecUseService service = mock(OfferTemplateVersionCharspecUseService.class);
         when(service.exportObjectsUseCharacteristic(42L, 99L)).thenThrow(new IOException("write failed"));
         IOException error = assertThrows(IOException.class, () ->

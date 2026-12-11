@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CharacteristicExportProjectionTest {
     @Test
-    void fourNativeQueriesBindEveryNamedParameterWithMatchingCase() {
+    void repositoryQueries_fourNativeQueries_bindNamedParametersWithMatchingCase() {
         assertEquals(4, OfferTemplateVersionCharspecUseRepository.class.getDeclaredMethods().length);
         for (Method method : OfferTemplateVersionCharspecUseRepository.class.getDeclaredMethods()) {
             Query query = method.getAnnotation(Query.class);
