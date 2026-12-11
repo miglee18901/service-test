@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 class CharacteristicTreeBuilderTest {
     private final OfferTemplateVersionCharspecUseService service =
@@ -60,5 +61,19 @@ class CharacteristicTreeBuilderTest {
         assertNull(node.getName());
         assertEquals("Rating filter", node.getTreeType());
         assertTrue(node.getTemplates().isEmpty());
+    }
+
+    @Test
+    void exportObjectsUseCharacteristic_incompleteProjection_reportsUnexpectedWidth() {
+        MockOfferTemplateVersionCharspecUseRepository repository =
+                mock(MockOfferTemplateVersionCharspecUseRepository.class);
+        when(repository.findTreeData(eq(42L), anyInt()))
+                .thenReturn(Collections.singletonList(new Object[]{1L, "action"}));
+        OfferTemplateVersionCharspecUseService exporter = new OfferTemplateVersionCharspecUseService(repository);
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> exporter.exportObjectsUseCharacteristic(42L, 10L));
+
+        assertEquals("Unexpected characteristic export projection width: 2", error.getMessage());
     }
 }

@@ -224,6 +224,58 @@ class BatchExecutionServiceTest {
         assertEquals(0.0, progress.getPercent());
     }
 
+    @Test
+    void executeSingle_validRequest_exposesResultThroughProgressApi() {
+        OcsToolSingleExecutionService singleService = new OcsToolSingleExecutionService(
+                new MockBatchExecutionClient(), validators.getValidator(), properties);
+        BatchExecutionService adapter = new BatchExecutionService(ocsService, singleService);
+        BatchExecutionRequest batch = request(1);
+        SingleExecutionRequest request = new SingleExecutionRequest();
+        request.setRunId(batch.getRunId());
+        request.setServer(batch.getServer());
+        request.setCommand(batch.getCommand());
+
+        SingleExecutionResponse result = adapter.executeSingle(request, "operator");
+
+        assertEquals(HttpRequestConstants.ErrorCode.Success, result.getRetn());
+        assertEquals("Success", result.getDescription());
+        BatchProgressResponse<?> progress = adapter.getProgress(request.getRunId());
+        assertEquals("COMPLETED", progress.getStatus());
+        assertEquals(100.0, progress.getPercent());
+        assertSame(result, progress.getResult());
+        assertEquals("NOT_FOUND", adapter.getProgress(request.getRunId()).getStatus());
+    }
+
+    @Test
+    void getProgress_runningBatch_keepsTrackerAvailableUntilCompletion() {
+        String runId = UUID.randomUUID().toString();
+        BatchProgressTracker<BatchExecutionResponse> tracker = new BatchProgressTracker<>(2);
+        tracker.increment();
+        ExecutionProgressManager.getInstance().register(runId, tracker);
+
+        BatchProgressResponse<?> progress = service.getProgress(runId);
+
+        assertEquals("RUNNING", progress.getStatus());
+        assertEquals(50.0, progress.getPercent());
+        assertNull(progress.getResult());
+        assertSame(tracker, ExecutionProgressManager.getInstance().get(runId));
+    }
+
+    @Test
+    void executeBatch_blankUsernameOrRunId_returnsBadRequest() {
+        BatchExecutionRequest request = request(1);
+
+        BatchExecutionResponse missingUsername = service.executeBatch(request, " ");
+        assertEquals(400, missingUsername.getStatus());
+        assertEquals("Username is required", missingUsername.getDescription());
+
+        request.setRunId(" ");
+        BatchExecutionResponse missingRunId = service.executeBatch(request, "operator");
+        assertEquals(400, missingRunId.getStatus());
+        assertEquals("Run ID is required", missingRunId.getDescription());
+        assertTrackingCleared();
+    }
+
     private void assertTrackingCleared() {
         ThreadExecuteManager manager = ThreadExecuteManager.getInstance();
         assertTrue(manager.getMapExecuteKeyToResponse().isEmpty());

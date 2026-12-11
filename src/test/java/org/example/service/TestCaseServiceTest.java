@@ -53,6 +53,16 @@ class TestCaseServiceTest {
     }
 
     @Test
+    void generateTestCaseName_existingCloneWithoutNumber_returnsFirstCloneName() {
+        TestCaseService service = new TestCaseService(testCaseRepository, mock(TestCaseValidationProperties.class));
+        TestCase existing = new TestCase();
+        existing.setName("Case_Clone(legacy)");
+        when(testCaseRepository.findContainNameTestCase("Case_Clone(")).thenReturn(existing);
+
+        assertEquals("Case_Clone(1)", service.generateTestCaseName("Case"));
+    }
+
+    @Test
     void processCloneTestCase_validSource_savesCopyUnderNewCategory() {
         TestCaseService service = new TestCaseService(testCaseRepository, mock(TestCaseValidationProperties.class));
         TestCase source = new TestCase();
