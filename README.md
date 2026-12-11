@@ -198,10 +198,13 @@ DELETE /api/cronjob-executions/10
 ### Search mappings
 
 ```http
-GET /api/cronjob-executions?keyword=nightly&cronjobId=1&executionInfoId=100&status=true&page=0&size=20&sort=id,desc
+GET /api/cronjob-executions?executionName=nightly&cronjobId=1&status=true&page=0&size=20&sort=executionName,asc&sort=executionInfoId,desc
 ```
 
-Supported sort properties: `id`, `status`, `cronjob.id`, and `executionInfo.id`.
+Use `executionInfoId` for an exact execution ID and `executionName` for a case-insensitive substring of the execution name.
+`keyword` matches an exact execution ID or a substring of the cronjob name, execution info name, or execution name.
+Supported sort properties are `id`, `status`, `cronjob.id`, `executionInfoId` (`executionInfo.id`),
+and `executionName` (`executionInfo.executionName`).
 
 ### Update a mapping
 

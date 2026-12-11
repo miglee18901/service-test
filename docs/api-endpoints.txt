@@ -225,21 +225,24 @@ GET /api/cronjob-executions
 Query:
 - keyword: không bắt buộc, mặc định rỗng
 - cronjobId: không bắt buộc
-- executionInfoId: không bắt buộc
+- executionInfoId: không bắt buộc, khớp chính xác ID
+- executionName: không bắt buộc, tìm theo một phần tên execution, không phân biệt hoa/thường
 - status: không bắt buộc, true hoặc false
 - page, size, sort
 
-keyword được trim; tìm chứa chuỗi, không phân biệt hoa/thường trên tên cronjob
-và tên execution info. Các bộ lọc cronjobId, executionInfoId, status kết hợp bằng AND.
+keyword được trim trước khi so khớp chính xác với ID execution info hoặc tìm chứa chuỗi
+trong tên cronjob, tên execution info và tên execution, không phân biệt hoa/thường.
+Các bộ lọc cronjobId, executionInfoId, executionName và status kết hợp bằng AND.
 
 Sort property được phép:
 - id
 - status
 - cronjob.id
-- executionInfo.id
+- executionInfoId (hoặc executionInfo.id)
+- executionName (hoặc executionInfo.executionName)
 
 Ví dụ:
-GET /api/cronjob-executions?cronjobId=1&status=true&page=0&size=20&sort=id,desc
+GET /api/cronjob-executions?cronjobId=1&executionName=nightly&status=true&page=0&size=20&sort=executionName,asc&sort=executionInfoId,desc
 
 Success: HTTP 200, data là Page<CronjobExecutionResponse>.
 

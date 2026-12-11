@@ -152,25 +152,25 @@ class CronjobExecutionServiceTest {
     @Test
     void search_nullKeyword_mapsResponsePage() {
         PageRequest pageable = PageRequest.of(0, 10);
-        when(repository.search("", 1L, 10L, true, pageable)).thenReturn(
+        when(repository.search("", 1L, 10L, "", true, pageable)).thenReturn(
                 new PageImpl<>(Collections.singletonList(mapping(100L, 1L, 10L, true)), pageable, 1));
 
         org.springframework.data.domain.Page<CronjobExecutionResponse> result =
-                service.search(null, 1L, 10L, true, pageable);
+                service.search(null, 1L, 10L, null, true, pageable);
 
         assertEquals(1, result.getTotalElements());
         assertEquals(100L, result.getContent().get(0).getId());
     }
 
     @Test
-    void search_keyword_trimsKeyword() {
+    void search_keywordAndExecutionName_trimsBothFilters() {
         PageRequest pageable = PageRequest.of(0, 10);
-        when(repository.search("job", null, null, null, pageable)).thenReturn(
+        when(repository.search("job", null, null, "nightly", null, pageable)).thenReturn(
                 new PageImpl<>(Collections.emptyList(), pageable, 0));
 
-        service.search("  job  ", null, null, null, pageable);
+        service.search("  job  ", null, null, "  nightly  ", null, pageable);
 
-        verify(repository).search("job", null, null, null, pageable);
+        verify(repository).search("job", null, null, "nightly", null, pageable);
     }
 
     @Test

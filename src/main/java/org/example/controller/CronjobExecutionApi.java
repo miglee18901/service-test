@@ -42,13 +42,16 @@ public interface CronjobExecutionApi {
             produces = {"application/json;charset=utf-8"})
     BaseResponse findById(@PathVariable Long id);
 
-    @ApiOperation(value = "Search cronjob execution mappings", notes = "Returns pageable execution mappings filtered by the supplied criteria.", response = CronjobExecutionResponse.class, responseContainer = "List", tags = {"Cronjob Execution"})
+    @ApiOperation(value = "Search cronjob execution mappings",
+            notes = "Filter by exact executionInfoId or partial executionInfoName. Sort by executionInfoId or executionInfoName.",
+            response = CronjobExecutionResponse.class, responseContainer = "List", tags = {"Cronjob Execution"})
     @ApiResponse(code = 200, message = "Success", response = CronjobExecutionResponse.class)
     @RequestMapping(method = RequestMethod.GET, produces = {"application/json;charset=utf-8"})
     BaseResponse search(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) Long cronjobId,
             @RequestParam(required = false) Long executionInfoId,
+            @RequestParam(required = false) String executionInfoName,
             @RequestParam(required = false) Boolean status,
             Pageable pageable);
 
