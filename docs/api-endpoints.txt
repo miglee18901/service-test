@@ -104,10 +104,12 @@ Success: HTTP 200, data là CronjobResponse.
 GET /api/cronjobs
 
 Query:
-- keyword: không bắt buộc, mặc định rỗng
+- name: tùy chọn, tìm theo một phần tên cronjob
+- cronValue: tùy chọn, tìm theo một phần biểu thức cron
 - page, size, sort
 
-keyword được trim; tìm chứa chuỗi, không phân biệt hoa/thường trên name và cronValue.
+Bỏ khoảng trắng ở đầu và cuối mỗi bộ lọc, rồi tìm chuỗi con không phân biệt hoa thường.
+Nếu truyền cả hai bộ lọc, kết quả phải khớp cả hai điều kiện.
 
 Sort property được phép:
 - id
@@ -115,7 +117,7 @@ Sort property được phép:
 - cronValue
 
 Ví dụ:
-GET /api/cronjobs?keyword=daily&page=0&size=20&sort=name,asc
+GET /api/cronjobs?name=daily&cronValue=%2A%2F5&page=0&size=20&sort=name,asc
 
 Success: HTTP 200, data là Page<CronjobResponse>.
 
@@ -223,26 +225,23 @@ Success: HTTP 200, data là CronjobExecutionResponse.
 GET /api/cronjob-executions
 
 Query:
-- keyword: không bắt buộc, mặc định rỗng
 - cronjobId: không bắt buộc
 - executionInfoId: không bắt buộc, khớp chính xác ID
-- executionName: không bắt buộc, tìm theo một phần tên execution, không phân biệt hoa/thường
+- executionInfoName: không bắt buộc, tìm theo một phần tên execution, không phân biệt hoa/thường
 - status: không bắt buộc, true hoặc false
 - page, size, sort
 
-keyword được trim trước khi so khớp chính xác với ID execution info hoặc tìm chứa chuỗi
-trong tên cronjob, tên execution info và tên execution, không phân biệt hoa/thường.
-Các bộ lọc cronjobId, executionInfoId, executionName và status kết hợp bằng AND.
+Các bộ lọc cronjobId, executionInfoId, executionInfoName và status kết hợp bằng AND.
 
 Sort property được phép:
 - id
 - status
 - cronjob.id
 - executionInfoId (hoặc executionInfo.id)
-- executionName (hoặc executionInfo.executionName)
+- executionInfoName (hoặc executionInfo.executionName)
 
 Ví dụ:
-GET /api/cronjob-executions?cronjobId=1&executionName=nightly&status=true&page=0&size=20&sort=executionName,asc&sort=executionInfoId,desc
+GET /api/cronjob-executions?cronjobId=1&executionInfoName=nightly&status=true&page=0&size=20&sort=executionInfoName,asc&sort=executionInfoId,desc
 
 Success: HTTP 200, data là Page<CronjobExecutionResponse>.
 

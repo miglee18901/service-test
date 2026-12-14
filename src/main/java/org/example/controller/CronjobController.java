@@ -37,9 +37,9 @@ public class CronjobController extends BaseResponseApi implements CronjobApi {
     }
 
     @Override
-    public BaseResponse search(String keyword, Pageable pageable) {
+    public BaseResponse search(String name, String cronValue, Pageable pageable) {
         validatePageable(pageable);
-        return new BaseResponse(HttpStatus.OK.value(), "Success", cronjobService.search(keyword, pageable));
+        return new BaseResponse(HttpStatus.OK.value(), "Success", cronjobService.search(name, cronValue, pageable));
     }
 
     @Override

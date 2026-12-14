@@ -39,14 +39,13 @@ public class CronjobExecutionController extends BaseResponseApi implements Cronj
 
     @Override
     public BaseResponse search(
-            String keyword,
             Long cronjobId,
             Long executionInfoId,
             String executionInfoName,
             Boolean status,
             Pageable pageable) {
         return new BaseResponse(HttpStatus.OK.value(), "Success",
-                service.search(keyword, cronjobId, executionInfoId, executionInfoName, status, resolvePageable(pageable)));
+                service.search(cronjobId, executionInfoId, executionInfoName, status, resolvePageable(pageable)));
     }
 
     @Override

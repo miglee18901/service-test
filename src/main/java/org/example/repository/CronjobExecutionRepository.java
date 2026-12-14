@@ -28,13 +28,8 @@ public interface CronjobExecutionRepository extends JpaRepository<CronjobExecuti
             "where (:cronjobId is null or c.id = :cronjobId) " +
             "and (:executionInfoId is null or e.id = :executionInfoId) " +
             "and (:executionName = '' or lower(e.executionName) like lower(concat('%', :executionName, '%'))) " +
-            "and (:status is null or ce.status = :status) " +
-            "and (:keyword = '' or str(e.id) = :keyword " +
-            "or lower(e.executionName) like lower(concat('%', :keyword, '%')) " +
-            "or lower(c.name) like lower(concat('%', :keyword, '%')) " +
-            "or lower(e.name) like lower(concat('%', :keyword, '%')))")
+            "and (:status is null or ce.status = :status)")
     Page<CronjobExecution> search(
-            @Param("keyword") String keyword,
             @Param("cronjobId") Long cronjobId,
             @Param("executionInfoId") Long executionInfoId,
             @Param("executionName") String executionName,

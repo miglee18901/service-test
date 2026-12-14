@@ -14,10 +14,10 @@ public interface CronjobRepository extends JpaRepository<Cronjob, Long> {
 
     boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
 
-    @Query("select c from Cronjob c where :keyword = '' " +
-            "or lower(c.name) like lower(concat('%', :keyword, '%')) " +
-            "or lower(c.cronValue) like lower(concat('%', :keyword, '%'))")
-    Page<Cronjob> search(@Param("keyword") String keyword, Pageable pageable);
+    @Query("select c from Cronjob c " +
+            "where (:name = '' or lower(c.name) like lower(concat('%', :name, '%'))) " +
+            "and (:cronValue = '' or lower(c.cronValue) like lower(concat('%', :cronValue, '%')))")
+    Page<Cronjob> search(@Param("name") String name, @Param("cronValue") String cronValue, Pageable pageable);
 
     @Query("select distinct c from Cronjob c join CronjobExecution ce " +
             "on ce.cronjob.id = c.id where ce.status = true")

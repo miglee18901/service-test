@@ -59,10 +59,9 @@ public class CronjobExecutionService {
     }
 
     @Transactional(readOnly = true)
-    public Page<CronjobExecutionResponse> search(String keyword, Long cronjobId, Long executionInfoId, String executionName, Boolean status, Pageable pageable) {
-        String searchKeyword = keyword == null ? "" : keyword.trim();
+    public Page<CronjobExecutionResponse> search(Long cronjobId, Long executionInfoId, String executionName, Boolean status, Pageable pageable) {
         String searchExecutionName = executionName == null ? "" : executionName.trim();
-        return repository.search(searchKeyword, cronjobId, executionInfoId, searchExecutionName, status, pageable).map(CronjobExecutionResponse::from);
+        return repository.search(cronjobId, executionInfoId, searchExecutionName, status, pageable).map(CronjobExecutionResponse::from);
     }
 
     @Transactional

@@ -49,8 +49,10 @@ public class CronjobService {
     }
 
     @Transactional(readOnly = true)
-    public Page<CronjobResponse> search(String keyword, Pageable pageable) {
-        return repository.search(keyword == null ? "" : keyword.trim(), pageable).map(CronjobResponse::from);
+    public Page<CronjobResponse> search(String name, String cronValue, Pageable pageable) {
+        String searchName = name == null ? "" : name.trim();
+        String searchCronValue = cronValue == null ? "" : cronValue.trim();
+        return repository.search(searchName, searchCronValue, pageable).map(CronjobResponse::from);
     }
 
     @Transactional

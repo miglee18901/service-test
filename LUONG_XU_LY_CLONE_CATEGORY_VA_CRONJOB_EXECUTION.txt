@@ -301,10 +301,10 @@ Xóa cronjob:
 - Không còn mapping: delete; sau commit hủy lịch.
 
 Tra cứu:
-- Cronjob: keyword đã trim tìm trong name hoặc cronValue, không phân
-  biệt hoa/thường; keyword rỗng là không lọc theo từ khóa.
-- Mapping: keyword tìm theo tên cronjob hoặc execution; có thể lọc thêm
-  cronjobId, executionInfoId, status. Các bộ lọc được kết hợp cùng nhau.
+- Cronjob có hai bộ lọc tùy chọn name và cronValue. Mỗi bộ lọc tìm chuỗi
+  con không phân biệt hoa thường. Khi dùng cả hai, kết quả phải khớp cả hai.
+- Mapping hỗ trợ các bộ lọc cronjobId, executionInfoId, executionInfoName
+  và status. Kết quả phải khớp tất cả bộ lọc được truyền.
 - Danh sách trả theo Page/Pageable; xem chi tiết dùng ID tương ứng.
 
 3.9. Vòng đời scheduler

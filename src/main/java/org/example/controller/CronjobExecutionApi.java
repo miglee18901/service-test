@@ -48,7 +48,6 @@ public interface CronjobExecutionApi {
     @ApiResponse(code = 200, message = "Success", response = CronjobExecutionResponse.class)
     @RequestMapping(method = RequestMethod.GET, produces = {"application/json;charset=utf-8"})
     BaseResponse search(
-            @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) Long cronjobId,
             @RequestParam(required = false) Long executionInfoId,
             @RequestParam(required = false) String executionInfoName,

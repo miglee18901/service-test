@@ -156,27 +156,27 @@ class CronjobServiceTest {
     }
 
     @Test
-    void search_nullKeyword_usesEmptyKeywordAndMapsPage() {
+    void search_missingFilters_usesEmptyFiltersAndMapsPage() {
         PageRequest pageable = PageRequest.of(0, 10);
-        when(repository.search("", pageable)).thenReturn(
+        when(repository.search("", "", pageable)).thenReturn(
                 new PageImpl<>(Collections.singletonList(cronjob("Daily")), pageable, 1));
 
-        org.springframework.data.domain.Page<CronjobResponse> result = service.search(null, pageable);
+        org.springframework.data.domain.Page<CronjobResponse> result = service.search(null, null, pageable);
 
         assertEquals(1, result.getTotalElements());
         assertEquals("Daily", result.getContent().get(0).getName());
-        verify(repository).search("", pageable);
+        verify(repository).search("", "", pageable);
     }
 
     @Test
-    void search_keyword_trimsKeyword() {
+    void search_nameAndCronValue_trimsBothFilters() {
         PageRequest pageable = PageRequest.of(0, 10);
-        when(repository.search("Daily", pageable)).thenReturn(
+        when(repository.search("Daily", "0 */5", pageable)).thenReturn(
                 new PageImpl<>(Collections.emptyList(), pageable, 0));
 
-        service.search("  Daily  ", pageable);
+        service.search("  Daily  ", "  0 */5  ", pageable);
 
-        verify(repository).search("Daily", pageable);
+        verify(repository).search("Daily", "0 */5", pageable);
     }
 
     @Test

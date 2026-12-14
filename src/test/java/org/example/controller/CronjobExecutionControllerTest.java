@@ -77,19 +77,19 @@ class CronjobExecutionControllerTest {
         Pageable pageable = PageRequest.of(0, 10, Sort.by("status"));
         Page<CronjobExecutionResponse> expected =
                 new PageImpl<>(Collections.singletonList(response(true)));
-        when(service.search("daily", 1L, 10L, null, true, pageable)).thenReturn(expected);
+        when(service.search(1L, 10L, null, true, pageable)).thenReturn(expected);
 
-        BaseResponse result = controller.search("daily", 1L, 10L, null, true, pageable);
+        BaseResponse result = controller.search(1L, 10L, null, true, pageable);
 
         assertEquals(expected, result.getData());
-        verify(service).search("daily", 1L, 10L, null, true, pageable);
+        verify(service).search(1L, 10L, null, true, pageable);
     }
 
     @Test
     void search_executionFields_bindsFiltersAndMapsSortAliases() throws Exception {
         Pageable pageable = PageRequest.of(0, 10, Sort.by(
                 Sort.Order.desc("executionInfo.executionName"), Sort.Order.asc("executionInfo.id")));
-        when(service.search("", 1L, 10L, "nightly", true, pageable))
+        when(service.search(1L, 10L, "nightly", true, pageable))
                 .thenReturn(new PageImpl<>(Collections.singletonList(response(true)), pageable, 1));
 
         MockMvcBuilders.standaloneSetup(controller)
@@ -105,7 +105,7 @@ class CronjobExecutionControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content[0].executionInfoId").value(10));
 
-        verify(service).search("", 1L, 10L, "nightly", true, pageable);
+        verify(service).search(1L, 10L, "nightly", true, pageable);
     }
 
     @Test
@@ -160,7 +160,7 @@ class CronjobExecutionControllerTest {
         CronjobExecutionController controller = new CronjobExecutionController(service);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
-                () -> controller.search("", null, null, null, null, pageable));
+                () -> controller.search(null, null, null, null, pageable));
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
         assertEquals("Page must be >= 0 and size must be between 1 and 100", exception.getReason());
@@ -174,7 +174,7 @@ class CronjobExecutionControllerTest {
         CronjobExecutionController controller = new CronjobExecutionController(service);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
-                () -> controller.search("", null, null, null, null, pageable));
+                () -> controller.search(null, null, null, null, pageable));
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
         assertEquals("Page must be >= 0 and size must be between 1 and 100", exception.getReason());
@@ -183,7 +183,7 @@ class CronjobExecutionControllerTest {
     @Test
     void search_pageSizeOverMaximum_rejectsRequest() {
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
-                () -> controller.search("", null, null, null, null, PageRequest.of(0, 101)));
+                () -> controller.search(null, null, null, null, PageRequest.of(0, 101)));
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
     }
@@ -191,7 +191,7 @@ class CronjobExecutionControllerTest {
     @Test
     void search_unsupportedSort_rejectsRequest() {
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
-                () -> controller.search("", null, null, null, null,
+                () -> controller.search(null, null, null, null,
                         PageRequest.of(0, 10, Sort.by("unsupported"))));
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());

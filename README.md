@@ -141,10 +141,12 @@ DELETE /api/cronjobs/1
 ### Search cron jobs
 
 ```http
-GET /api/cronjobs?keyword=five&page=0&size=20&sort=name,asc
+GET /api/cronjobs?name=five&cronValue=%2A%2F5&page=0&size=20&sort=name,asc
 ```
 
-Supported sort properties: `id`, `name`, and `cronValue`.
+The optional `name` and `cronValue` filters match substrings without regard to case. When both are provided, a result must match both.
+
+Supported sort properties are `id`, `name`, and `cronValue`.
 
 ### Update a cron job
 
@@ -198,13 +200,12 @@ DELETE /api/cronjob-executions/10
 ### Search mappings
 
 ```http
-GET /api/cronjob-executions?executionName=nightly&cronjobId=1&status=true&page=0&size=20&sort=executionName,asc&sort=executionInfoId,desc
+GET /api/cronjob-executions?executionInfoName=nightly&cronjobId=1&status=true&page=0&size=20&sort=executionInfoName,asc&sort=executionInfoId,desc
 ```
 
-Use `executionInfoId` for an exact execution ID and `executionName` for a case-insensitive substring of the execution name.
-`keyword` matches an exact execution ID or a substring of the cronjob name, execution info name, or execution name.
+Use `executionInfoId` for an exact execution ID and `executionInfoName` for a case-insensitive substring of the execution name.
 Supported sort properties are `id`, `status`, `cronjob.id`, `executionInfoId` (`executionInfo.id`),
-and `executionName` (`executionInfo.executionName`).
+and `executionInfoName` (`executionInfo.executionName`).
 
 ### Update a mapping
 

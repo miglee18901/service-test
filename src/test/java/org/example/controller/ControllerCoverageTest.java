@@ -31,13 +31,13 @@ class ControllerCoverageTest {
         Page<CronjobResponse> page = new PageImpl<>(Collections.singletonList(response));
         when(cronjobs.create(request)).thenReturn(response);
         when(cronjobs.findById(1L)).thenReturn(response);
-        when(cronjobs.search(eq("job"), any())).thenReturn(page);
+        when(cronjobs.search(eq("job"), eq("0 */5"), any())).thenReturn(page);
         when(cronjobs.update(1L, request)).thenReturn(response);
         when(executions.changeAllStatuses(eq(1L), any())).thenReturn(Collections.emptyList());
 
         assertEquals(response, controller.create(request).getData());
         assertEquals(response, controller.findById(1L).getData());
-        assertEquals(page, controller.search("job", PageRequest.of(0, 10, Sort.by("name"))).getData());
+        assertEquals(page, controller.search("job", "0 */5", PageRequest.of(0, 10, Sort.by("name"))).getData());
         assertEquals(response, controller.update(1L, request).getData());
         assertEquals(HttpStatus.OK.value(), controller.delete(1L).getStatus());
         assertNotNull(controller.changeAllStatuses(1L, new BatchChangeStatusRequest()).getData());
@@ -48,9 +48,9 @@ class ControllerCoverageTest {
     void cronjobController_invalidPagingOrSort_rejectsRequest() {
         CronjobController controller = new CronjobController(mock(CronjobService.class), mock(CronjobExecutionService.class));
         assertThrows(ResponseStatusException.class,
-                () -> controller.search("", PageRequest.of(0, 101)));
+                () -> controller.search(null, null, PageRequest.of(0, 101)));
         assertThrows(ResponseStatusException.class,
-                () -> controller.search("", PageRequest.of(0, 10, Sort.by("invalid"))));
+                () -> controller.search(null, null, PageRequest.of(0, 10, Sort.by("invalid"))));
     }
 
     @Test
@@ -62,13 +62,13 @@ class ControllerCoverageTest {
         Page<CronjobExecutionResponse> page = new PageImpl<>(Collections.singletonList(response));
         when(service.create(request)).thenReturn(response);
         when(service.findById(1L)).thenReturn(response);
-        when(service.search(eq("key"), eq(2L), eq(3L), eq("run"), eq(true), any())).thenReturn(page);
+        when(service.search(eq(2L), eq(3L), eq("run"), eq(true), any())).thenReturn(page);
         when(service.update(1L, request)).thenReturn(response);
         when(service.changeStatus(eq(1L), any())).thenReturn(response);
 
         assertEquals(response, controller.create(request).getData());
         assertEquals(response, controller.findById(1L).getData());
-        assertEquals(page, controller.search("key", 2L, 3L, "run", true,
+        assertEquals(page, controller.search(2L, 3L, "run", true,
                 PageRequest.of(0, 10, Sort.by("status"))).getData());
         assertEquals(response, controller.update(1L, request).getData());
         assertEquals(HttpStatus.OK.value(), controller.delete(1L).getStatus());
@@ -80,9 +80,9 @@ class ControllerCoverageTest {
     void executionController_invalidPagingOrSort_rejectsRequest() {
         CronjobExecutionController controller = new CronjobExecutionController(mock(CronjobExecutionService.class));
         assertThrows(ResponseStatusException.class,
-                () -> controller.search("", null, null, null, null, PageRequest.of(0, 101)));
+                () -> controller.search(null, null, null, null, PageRequest.of(0, 101)));
         assertThrows(ResponseStatusException.class,
-                () -> controller.search("", null, null, null, null, PageRequest.of(0, 10, Sort.by("invalid"))));
+                () -> controller.search(null, null, null, null, PageRequest.of(0, 10, Sort.by("invalid"))));
     }
 
     @Test

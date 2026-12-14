@@ -88,7 +88,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/cronjobs?keyword=&page=0&size=20&sort=name,asc",
+              "raw": "{{baseUrl}}/api/cronjobs?name=&cronValue=&page=0&size=20&sort=name,asc",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -98,7 +98,11 @@
               ],
               "query": [
                 {
-                  "key": "keyword",
+                  "key": "name",
+                  "value": ""
+                },
+                {
+                  "key": "cronValue",
                   "value": ""
                 },
                 {
@@ -267,7 +271,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/cronjob-executions?keyword=&cronjobId={{cronjobId}}&executionInfoId={{executionInfoId}}&status=true&page=0&size=20&sort=id,desc",
+              "raw": "{{baseUrl}}/api/cronjob-executions?cronjobId={{cronjobId}}&executionInfoId={{executionInfoId}}&status=true&page=0&size=20&sort=id,desc",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -276,10 +280,6 @@
                 "cronjob-executions"
               ],
               "query": [
-                {
-                  "key": "keyword",
-                  "value": ""
-                },
                 {
                   "key": "cronjobId",
                   "value": "{{cronjobId}}",

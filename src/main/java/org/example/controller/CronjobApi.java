@@ -42,13 +42,14 @@ public interface CronjobApi {
             produces = {"application/json;charset=utf-8"})
     BaseResponse findById(@PathVariable Long id);
 
-    @ApiOperation(value = "Search cronjobs", notes = "Returns a pageable list of cronjobs filtered by keyword.", response = CronjobResponse.class, responseContainer = "List", tags = {"Cronjob"})
+    @ApiOperation(value = "Search cronjobs", notes = "Filter by partial name and cronValue. Both filters are optional.", response = CronjobResponse.class, responseContainer = "List", tags = {"Cronjob"})
     @ApiResponse(code = 200, message = "Success", response = CronjobResponse.class)
     @RequestMapping(
             method = RequestMethod.GET,
             produces = {"application/json;charset=utf-8"})
     BaseResponse search(
-            @RequestParam(defaultValue = "") String keyword,
+            @RequestParam(value = "name", required = false) String name,
+            @RequestParam(value = "cronValue", required = false) String cronValue,
             Pageable pageable);
 
     @ApiOperation(value = "Update a cronjob", notes = "Replaces the cronjob data and reschedules it when the cron expression changes.", response = CronjobResponse.class, tags = {"Cronjob"})
