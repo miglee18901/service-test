@@ -52,7 +52,7 @@ class ExecutionInfoControllerTest {
     @Test
     void getBatchProgress_byKey_returnsProgress() throws Exception {
         org.example.service.BatchExecutionService batch = mock(org.example.service.BatchExecutionService.class);
-        org.example.dao.BatchProgressResponse<Void> progress = new org.example.dao.BatchProgressResponse<>(50.0, "RUNNING");
+        org.example.dao.BatchProgressResponse<Void> progress = new org.example.dao.BatchProgressResponse<>(50, "RUNNING");
         when(batch.getProgress("operator_10")).thenAnswer(invocation -> progress);
 
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new ExecutionInfoController(
@@ -63,13 +63,13 @@ class ExecutionInfoControllerTest {
                         .contentType("application/json;charset=utf-8"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("RUNNING"))
-                .andExpect(jsonPath("$.percent").value(50.0));
+                .andExpect(jsonPath("$.percent").value(50));
     }
 
     @Test
     void getBatchProgress_byCommandIdAndHeader_resolvesKey() throws Exception {
         org.example.service.BatchExecutionService batch = mock(org.example.service.BatchExecutionService.class);
-        org.example.dao.BatchProgressResponse<Void> progress = new org.example.dao.BatchProgressResponse<>(100.0, "COMPLETED");
+        org.example.dao.BatchProgressResponse<Void> progress = new org.example.dao.BatchProgressResponse<>(100, "COMPLETED");
         when(batch.getProgress("custom_user_20")).thenAnswer(invocation -> progress);
 
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new ExecutionInfoController(
@@ -81,6 +81,6 @@ class ExecutionInfoControllerTest {
                         .contentType("application/json;charset=utf-8"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
-                .andExpect(jsonPath("$.percent").value(100.0));
+                .andExpect(jsonPath("$.percent").value(100));
     }
 }

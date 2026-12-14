@@ -17,18 +17,17 @@ Công thức trong `BatchProgressTracker.toProgressResponse()`:
 
 ```text
 Nếu completed = false:
-    pct = total > 0 ? processed * 100.0 / total : 0.0
-    percent = min(99.9, round(pct * 10.0) / 10.0)
+    percent = total > 0 ? min(99, floor(processed * 100 / total)) : 0
     status = RUNNING
     result = null
 
 Nếu completed = true:
-    percent = 100.0
+    percent = 100
     status = COMPLETED
     result = response cuối
 ```
 
-Tiến độ được làm tròn một chữ số thập phân. Đây là tiến độ theo bước hoặc số lượng phần tử, không phải phần trăm thời gian đã trôi qua. Không có timer tự động tăng phần trăm. Một bước gọi HTTP lâu có thể khiến loading đứng yên.
+Phần trăm được làm tròn xuống số nguyên. Trạng thái RUNNING trả tối đa 99%. Một bước gọi HTTP lâu có thể khiến loading đứng yên.
 
 **100% nghĩa là đã kết thúc xử lý, kể cả kết thúc bằng lỗi.** Cần đọc `result`, response POST và các trường kết quả nghiệp vụ để xác định thành công.
 
@@ -49,7 +48,7 @@ Tiến độ được làm tròn một chữ số thập phân. Đây là tiến
 
 Frontend tạo `runId` riêng cho lần chạy, hiển thị 0% và gửi `POST /executionInfo/execute-single`. Controller chuyển request xuống service. Nếu request hoặc runId thiếu, service trả `RUN_ID_REQUIRED` và không tạo tracker.
 
-Với runId hợp lệ, service tạo `BatchProgressTracker<>(4)` rồi đăng ký vào manager. Lúc này `processed = 0`, `completed = false`, API progress trả `0.0 / RUNNING`.
+Với runId hợp lệ, service tạo `BatchProgressTracker<>(4)` rồi đăng ký vào manager. Lúc này `processed = 0`, `completed = false`, API progress trả `0 / RUNNING`.
 
 ### Bước 2. Validate request — 25%
 
@@ -96,7 +95,7 @@ Trong thời gian chờ HTTP và đánh giá response, loading vẫn là 99,9%. 
 
 Sau khi hàm gửi lệnh trả về, service điền `serverAddress`, `requestTime`, `responseTime`, `processTime`. Hàm ngoài gọi `tracker.complete(result)` rồi trả response POST.
 
-API progress từ thời điểm này trả `100.0 / COMPLETED` cùng result. Frontend nhận kết quả cuối thì kết thúc loading và hiển thị kết quả nghiệp vụ. Nếu đọc COMPLETED qua GET, tracker sẽ bị xóa sau lần đọc đó.
+API progress từ thời điểm này trả `100 / COMPLETED` cùng result. Frontend nhận kết quả cuối thì kết thúc loading và hiển thị kết quả nghiệp vụ. Nếu đọc COMPLETED qua GET, tracker sẽ bị xóa sau lần đọc đó.
 
 Luồng bình thường:
 
@@ -145,7 +144,7 @@ Sau khi kiểm tra token thành công, service tạo tracker:
 new BatchProgressTracker<>(batchItems.size());
 ```
 
-Tracker được đăng ký bằng `runId.trim()`, với `total` là số item đầu vào và `processed = 0`. GET progress lúc này trả `0.0 / RUNNING`.
+Tracker được đăng ký bằng `runId.trim()`, với `total` là số item đầu vào và `processed = 0`. GET progress lúc này trả `0 / RUNNING`.
 
 ### Bước 4. Chia việc và khởi chạy worker — chưa increment
 
@@ -166,7 +165,7 @@ Với mỗi bộ tham số, worker thực hiện tuần tự:
 Sau mỗi lần increment, GET progress tính lại:
 
 ```text
-percent = min(99.9, round(processed × 100.0 / total × 10.0) / 10.0)
+percent = min(99, floor(processed × 100 / total))
 ```
 
 Ví dụ total = 10: item đầu tiên đi qua finally làm loading lên 10%; năm item đi qua finally làm loading lên 50%. Item lỗi vẫn được tính nếu đã vào khối try/finally này.
@@ -187,7 +186,7 @@ Bước gom kết quả/ghi log không có increment riêng. Loading giữ giá 
 
 Trong finally của `OcsToolBatchExecutionService`, service gọi `tracker.complete(response)` rồi xóa các map tracking thực thi theo executeKey và serverId.
 
-Từ lúc complete, GET progress trả `100.0 / COMPLETED` và result, dù batch thành công toàn bộ, thành công một phần hoặc thất bại. Tracker progress còn trong manager đến khi được GET đọc ở trạng thái COMPLETED.
+Từ lúc complete, GET progress trả `100 / COMPLETED` và result, dù batch thành công toàn bộ, thành công một phần hoặc thất bại. Tracker progress còn trong manager đến khi được GET đọc ở trạng thái COMPLETED.
 
 ### Bước 9. Frontend kết thúc loading
 
@@ -227,13 +226,13 @@ Các đường dẫn dưới đây là mapping của controller. Khi chạy prof
 Response đang chạy:
 
 ```json
-{"percent": 75.0, "status": "RUNNING", "result": null}
+{"percent": 75, "status": "RUNNING", "result": null}
 ```
 
-Response hoàn tất có `percent: 100.0`, `status: "COMPLETED"`, `result` là `SingleExecutionResponse` hoặc `BatchExecutionResponse` thực tế. Khi không tìm thấy tracker:
+Response hoàn tất có `percent: 100`, `status: "COMPLETED"`, `result` là `SingleExecutionResponse` hoặc `BatchExecutionResponse` thực tế. Khi không tìm thấy tracker:
 
 ```json
-{"percent": 0.0, "status": "NOT_FOUND", "result": null}
+{"percent": 0, "status": "NOT_FOUND", "result": null}
 ```
 
 Cả hai progress API gọi chung `OcsToolBatchExecutionService.getProgress`. Khi tracker đã complete, hàm lấy snapshot COMPLETED rồi **xóa tracker khỏi manager ngay trong lần đọc đó**. Lần GET tiếp theo thông thường trả NOT_FOUND. Vì vậy frontend cần lưu result và dừng polling ngay khi nhận COMPLETED. Nhiều nơi cùng poll một runId có thể khiến một nơi đọc xong và nơi khác không còn thấy kết quả.

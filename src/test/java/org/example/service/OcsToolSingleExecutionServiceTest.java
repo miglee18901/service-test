@@ -45,7 +45,7 @@ class OcsToolSingleExecutionServiceTest {
         when(client.checkToken(request.getAuthServer())).thenAnswer(invocation -> {
             BatchProgressResponse<?> progress = progressManager.get(RUN_ID).toProgressResponse();
             assertEquals("RUNNING", progress.getStatus());
-            assertEquals(50.0, progress.getPercent());
+            assertEquals(50, progress.getPercent());
             assertNull(progress.getResult());
             return true;
         });
@@ -233,7 +233,7 @@ class OcsToolSingleExecutionServiceTest {
     private void assertCompleted(SingleExecutionResponse response) {
         BatchProgressResponse<?> progress = progressManager.get(RUN_ID).toProgressResponse();
         assertEquals("COMPLETED", progress.getStatus());
-        assertEquals(100.0, progress.getPercent());
+        assertEquals(100, progress.getPercent());
         assertSame(response, progress.getResult());
     }
 

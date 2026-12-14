@@ -10,11 +10,11 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 public class BatchProgressResponse<T> {
-    private double percent;
+    private int percent;
     private String status;
     private T result;
 
-    public BatchProgressResponse(double percent, String status) {
+    public BatchProgressResponse(int percent, String status) {
         this(percent, status, null);
     }
 }

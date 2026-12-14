@@ -33,12 +33,11 @@ public class BatchProgressTracker<T> {
     public BatchProgressResponse<T> toProgressResponse() {
         BatchProgressResponse<T> response;
         if (completed) {
-            response = new BatchProgressResponse<>(100.0, "COMPLETED", result);
+            response = new BatchProgressResponse<>(100, "COMPLETED", result);
         } else {
             int current = processed.get();
-            double pct = total > 0 ? (current * 100.0) / total : 0.0;
-            double rounded = Math.min(99.9, Math.round(pct * 10.0) / 10.0);
-            response = new BatchProgressResponse<>(rounded, "RUNNING", null);
+            int percent = total > 0 ? (int) Math.min(99L, current * 100L / total) : 0;
+            response = new BatchProgressResponse<>(percent, "RUNNING", null);
         }
         return response;
     }

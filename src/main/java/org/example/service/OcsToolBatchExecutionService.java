@@ -168,7 +168,7 @@ public class OcsToolBatchExecutionService {
             if (tracker.isCompleted()) ExecutionProgressManager.getInstance().remove(executeKey);
             return progress;
         }
-        return new BatchProgressResponse(0.0, "NOT_FOUND");
+        return new BatchProgressResponse<>(0, "NOT_FOUND");
     }
 
     // Supporting helpers are not supplied in the screenshots.

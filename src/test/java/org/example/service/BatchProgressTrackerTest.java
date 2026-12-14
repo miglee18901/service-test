@@ -22,21 +22,23 @@ class BatchProgressTrackerTest {
 
         BatchProgressResponse response = tracker.toProgressResponse();
         assertEquals("RUNNING", response.getStatus());
-        assertEquals(0.0, response.getPercent());
+        assertEquals(0, response.getPercent());
     }
 
     @Test
-    void toProgressResponse_threeOfTenIncrements_returnsThirtyPercentAndRunning() {
-        BatchProgressTracker tracker = new BatchProgressTracker(10);
-        tracker.increment();
+    void toProgressResponse_twoOfThreeIncrements_returnsSixtySixPercentAndRunning() {
+        BatchProgressTracker<?> tracker = new BatchProgressTracker<>(3);
         tracker.increment();
         tracker.increment();
 
-        assertEquals(3, tracker.getProcessed().get());
+        assertEquals(2, tracker.getProcessed().get());
 
         BatchProgressResponse response = tracker.toProgressResponse();
-        assertEquals(30.0, response.getPercent());
+        assertEquals(66, response.getPercent());
         assertEquals("RUNNING", response.getStatus());
+
+        tracker.increment();
+        assertEquals(99, tracker.toProgressResponse().getPercent());
     }
 
     @Test
@@ -51,7 +53,7 @@ class BatchProgressTrackerTest {
 
         BatchProgressResponse<BatchExecutionResponse> response = tracker.toProgressResponse();
         assertEquals("COMPLETED", response.getStatus());
-        assertEquals(100.0, response.getPercent());
+        assertEquals(100, response.getPercent());
         assertNotNull(response.getResult());
         assertEquals(50, response.getResult().getTotalSent());
     }
@@ -90,7 +92,7 @@ class BatchProgressTrackerTest {
 
         tracker.complete();
         BatchProgressResponse res = tracker.toProgressResponse();
-        assertEquals(100.0, res.getPercent());
+        assertEquals(100, res.getPercent());
         assertEquals("COMPLETED", res.getStatus());
     }
 }

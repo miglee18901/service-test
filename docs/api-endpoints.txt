@@ -412,12 +412,12 @@ Header:
 Success: HTTP 200 OK
 {
   "executeKey": "operator_10",
-  "percent": 45.0,             // Tỷ lệ % hoàn thành (0.0 - 100.0)
+  "percent": 45,               // Tỷ lệ % hoàn thành (số nguyên từ 0 đến 100)
   "status": "RUNNING",         // RUNNING, COMPLETED, NOT_FOUND
   "result": null               // null khi đang chạy; chứa BatchExecutionResponse khi status = COMPLETED (100%)
 }
 
-Trường hợp không tìm thấy key trong bộ nhớ: trả về status: "NOT_FOUND", percent: 0.0.
+Trường hợp không tìm thấy key trong bộ nhớ: trả về status: "NOT_FOUND", percent: 0.
 
 
 4. CATEGORY

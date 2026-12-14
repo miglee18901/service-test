@@ -209,7 +209,7 @@ class BatchExecutionServiceTest {
         BatchProgressResponse<?> progress = service.getProgress(request.getRunId());
         assertNotNull(progress);
         assertEquals("COMPLETED", progress.getStatus());
-        assertEquals(100.0, progress.getPercent());
+        assertEquals(100, progress.getPercent());
         BatchExecutionResponse result = assertInstanceOf(BatchExecutionResponse.class, progress.getResult());
         assertEquals(6, result.getTotalSent());
         assertEquals(6, result.getTotalSuccess());
@@ -221,7 +221,7 @@ class BatchExecutionServiceTest {
         BatchProgressResponse progress = service.getProgress("non_existent_key");
         assertNotNull(progress);
         assertEquals("NOT_FOUND", progress.getStatus());
-        assertEquals(0.0, progress.getPercent());
+        assertEquals(0, progress.getPercent());
     }
 
     @Test
@@ -241,7 +241,7 @@ class BatchExecutionServiceTest {
         assertEquals("Success", result.getDescription());
         BatchProgressResponse<?> progress = adapter.getProgress(request.getRunId());
         assertEquals("COMPLETED", progress.getStatus());
-        assertEquals(100.0, progress.getPercent());
+        assertEquals(100, progress.getPercent());
         assertSame(result, progress.getResult());
         assertEquals("NOT_FOUND", adapter.getProgress(request.getRunId()).getStatus());
     }
@@ -256,7 +256,7 @@ class BatchExecutionServiceTest {
         BatchProgressResponse<?> progress = service.getProgress(runId);
 
         assertEquals("RUNNING", progress.getStatus());
-        assertEquals(50.0, progress.getPercent());
+        assertEquals(50, progress.getPercent());
         assertNull(progress.getResult());
         assertSame(tracker, ExecutionProgressManager.getInstance().get(runId));
     }
