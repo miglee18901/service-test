@@ -96,15 +96,15 @@ public final class ExcelUtils {
             // Header style
             CellStyle headerStyle = workbook.createCellStyle();
             headerStyle.setFillForegroundColor(IndexedColors.PALE_BLUE.getIndex());
-            headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-            headerStyle.setAlignment(HorizontalAlignment.CENTER);
-            headerStyle.setVerticalAlignment(VerticalAlignment.CENTER);
+            headerStyle.setFillPattern(CellStyle.SOLID_FOREGROUND);
+            headerStyle.setAlignment(CellStyle.ALIGN_CENTER);
+            headerStyle.setVerticalAlignment(CellStyle.VERTICAL_CENTER);
             headerStyle.setWrapText(true);
             headerStyle.setFont(headerFont);
-            headerStyle.setBorderTop(BorderStyle.THIN);
-            headerStyle.setBorderBottom(BorderStyle.THIN);
-            headerStyle.setBorderLeft(BorderStyle.THIN);
-            headerStyle.setBorderRight(BorderStyle.THIN);
+            headerStyle.setBorderTop(CellStyle.BORDER_THIN);
+            headerStyle.setBorderBottom(CellStyle.BORDER_THIN);
+            headerStyle.setBorderLeft(CellStyle.BORDER_THIN);
+            headerStyle.setBorderRight(CellStyle.BORDER_THIN);
             return headerStyle;
         }
 
@@ -114,21 +114,42 @@ public final class ExcelUtils {
             contentFont.setFontName("Times New Roman");
             contentFont.setFontHeightInPoints((short) 13);
             contentStyle.setFont(contentFont);
-            contentStyle.setAlignment(HorizontalAlignment.LEFT);
-            contentStyle.setVerticalAlignment(VerticalAlignment.CENTER);
+            contentStyle.setAlignment(CellStyle.ALIGN_LEFT);
+            contentStyle.setVerticalAlignment(CellStyle.VERTICAL_CENTER);
             contentStyle.setWrapText(true);
-            contentStyle.setBorderTop(BorderStyle.THIN);
-            contentStyle.setBorderBottom(BorderStyle.THIN);
-            contentStyle.setBorderLeft(BorderStyle.THIN);
-            contentStyle.setBorderRight(BorderStyle.THIN);
+            contentStyle.setBorderTop(CellStyle.BORDER_THIN);
+            contentStyle.setBorderBottom(CellStyle.BORDER_THIN);
+            contentStyle.setBorderLeft(CellStyle.BORDER_THIN);
+            contentStyle.setBorderRight(CellStyle.BORDER_THIN);
             return contentStyle;
         }
 
         private static void writeTitle(Sheet sheet, String title, int lastColumn, CellStyle headerStyle) {
             Workbook workbook = sheet.getWorkbook();
             CellStyle titleStyle = workbook.createCellStyle();
-            titleStyle.setFont(workbook.getFontAt(headerStyle.getFontIndex()));
-            createHeaderCell(sheet.createRow(0), 0, title, titleStyle);
+            Font headerFont = workbook.getFontAt(headerStyle.getFontIndex());
+            Font titleFont = workbook.createFont();
+            titleFont.setFontName(headerFont.getFontName());
+            titleFont.setFontHeight(headerFont.getFontHeight());
+            titleFont.setBold(headerFont.getBold());
+            titleFont.setColor(IndexedColors.BLACK.getIndex());
+            titleStyle.setFont(titleFont);
+            titleStyle.setBorderTop(CellStyle.BORDER_THIN);
+            titleStyle.setBorderBottom(CellStyle.BORDER_THIN);
+
+            CellStyle middleStyle = workbook.createCellStyle();
+            middleStyle.cloneStyleFrom(titleStyle);
+            CellStyle rightStyle = workbook.createCellStyle();
+            rightStyle.cloneStyleFrom(middleStyle);
+            titleStyle.setBorderLeft(CellStyle.BORDER_THIN);
+            rightStyle.setBorderRight(CellStyle.BORDER_THIN);
+
+            Row titleRow = sheet.createRow(0);
+            createHeaderCell(titleRow, 0, title, titleStyle);
+            for (int column = 1; column < lastColumn; column++) {
+                titleRow.createCell(column).setCellStyle(middleStyle);
+            }
+            titleRow.createCell(lastColumn).setCellStyle(rightStyle);
             sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, lastColumn));
         }
 
@@ -183,7 +204,7 @@ public final class ExcelUtils {
             int characteristicColumnCount = characteristicRow.getLastCellNum();
             CellStyle parallelStyle = sheet.getWorkbook().createCellStyle();
             parallelStyle.cloneStyleFrom(contentStyle);
-            parallelStyle.setVerticalAlignment(VerticalAlignment.TOP);
+            parallelStyle.setVerticalAlignment(CellStyle.VERTICAL_TOP);
             boolean hasParallelTree = false;
             for (Tree tree : trees) {
                 if (columnsByNode.containsKey(tree)) {
@@ -374,8 +395,8 @@ public final class ExcelUtils {
                 Row row = sheet.getRow(i);
                 Cell cell = row != null ? row.getCell(columnIndex) : null;
                 boolean isEmpty = cell == null
-                        || cell.getCellType() == CellType.BLANK
-                        || cell.getCellType() == CellType.STRING
+                        || cell.getCellType() == Cell.CELL_TYPE_BLANK
+                        || cell.getCellType() == Cell.CELL_TYPE_STRING
                         && cell.getStringCellValue().trim().isEmpty();
                 if (isEmpty) {
                     if (emptyStart == -1) {
