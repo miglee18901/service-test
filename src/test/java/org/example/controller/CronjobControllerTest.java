@@ -28,6 +28,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.mock;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -203,6 +204,34 @@ class CronjobControllerTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
         assertEquals("Unsupported sort property: unsupported", exception.getReason());
+    }
+
+    @Test
+    void cronjobController_validRequests_delegatesOperations() {
+        CronjobRequest request = new CronjobRequest();
+        CronjobResponse response = new CronjobResponse(1L, "job", "0 * * * * *");
+        Page<CronjobResponse> page = new PageImpl<>(Collections.singletonList(response));
+        when(cronjobService.create(request)).thenReturn(response);
+        when(cronjobService.findById(1L)).thenReturn(response);
+        when(cronjobService.search(eq("job"), eq("0 */5"), any())).thenReturn(page);
+        when(cronjobService.update(1L, request)).thenReturn(response);
+        when(executionService.changeAllStatuses(eq(1L), any())).thenReturn(Collections.emptyList());
+
+        assertEquals(response, controller.create(request).getData());
+        assertEquals(response, controller.findById(1L).getData());
+        assertEquals(page, controller.search("job", "0 */5", PageRequest.of(0, 10, Sort.by("name"))).getData());
+        assertEquals(response, controller.update(1L, request).getData());
+        assertEquals(HttpStatus.OK.value(), controller.delete(1L).getStatus());
+        assertNotNull(controller.changeAllStatuses(1L, new BatchChangeStatusRequest()).getData());
+        verify(cronjobService).delete(1L);
+    }
+
+    @Test
+    void cronjobController_invalidPagingOrSort_rejectsRequest() {
+        assertThrows(ResponseStatusException.class,
+                () -> controller.search(null, null, PageRequest.of(0, 101)));
+        assertThrows(ResponseStatusException.class,
+                () -> controller.search(null, null, PageRequest.of(0, 10, Sort.by("invalid"))));
     }
 
     private MockMvc mockMvc() {

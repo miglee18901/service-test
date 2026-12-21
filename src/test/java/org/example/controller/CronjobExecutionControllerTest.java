@@ -198,6 +198,35 @@ class CronjobExecutionControllerTest {
         assertEquals("Unsupported sort property: unsupported", exception.getReason());
     }
 
+    @Test
+    void executionController_validRequests_delegatesOperations() {
+        CronjobExecutionRequest request = new CronjobExecutionRequest();
+        CronjobExecutionResponse response = mock(CronjobExecutionResponse.class);
+        Page<CronjobExecutionResponse> page = new PageImpl<>(Collections.singletonList(response));
+        when(service.create(request)).thenReturn(response);
+        when(service.findById(1L)).thenReturn(response);
+        when(service.search(eq(2L), eq(3L), eq("run"), eq(true), any())).thenReturn(page);
+        when(service.update(1L, request)).thenReturn(response);
+        when(service.changeStatus(eq(1L), any())).thenReturn(response);
+
+        assertEquals(response, controller.create(request).getData());
+        assertEquals(response, controller.findById(1L).getData());
+        assertEquals(page, controller.search(2L, 3L, "run", true,
+                PageRequest.of(0, 10, Sort.by("status"))).getData());
+        assertEquals(response, controller.update(1L, request).getData());
+        assertEquals(HttpStatus.OK.value(), controller.delete(1L).getStatus());
+        assertEquals(response, controller.changeStatus(1L, new ChangeStatusRequest()).getData());
+        verify(service).delete(1L);
+    }
+
+    @Test
+    void executionController_invalidPagingOrSort_rejectsRequest() {
+        assertThrows(ResponseStatusException.class,
+                () -> controller.search(null, null, null, null, PageRequest.of(0, 101)));
+        assertThrows(ResponseStatusException.class,
+                () -> controller.search(null, null, null, null, PageRequest.of(0, 10, Sort.by("invalid"))));
+    }
+
     private MockMvc mockMvc() {
         return MockMvcBuilders.standaloneSetup(
                 controller).build();
