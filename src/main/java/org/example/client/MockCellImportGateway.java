@@ -46,10 +46,6 @@ public class MockCellImportGateway {
         return sessions.get(sessionId);
     }
 
-    public void removeSession(String sessionId) {
-        sessions.remove(sessionId);
-    }
-
     public void loadCellDataFromFile(String filePath, Integer insertOption) throws IOException {
         // Consume the file to exercise the file-loader branch, without executing SQL.
         long count = 0;

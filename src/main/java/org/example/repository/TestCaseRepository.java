@@ -14,8 +14,6 @@ public interface TestCaseRepository extends JpaRepository<TestCase, Long> {
 
     List<TestCase> findByCategoryIdAndDomainId(Long categoryId, Integer domainId);
 
-    boolean existsByNameAndDomainId(String name, Integer domainId);
-
     @Query("select t from TestCase t where t.name like :name escape '\\\\'")
     TestCase findName(@Param("name") String name);
 

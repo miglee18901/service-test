@@ -1,5 +1,6 @@
 package org.example.repository;
 
+import org.example.dao.CharacteristicOfVersionDTO;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -11,6 +12,19 @@ import java.util.List;
  * The local mock implements this contract without executing SQL. A real JPA repository can extend it.
  */
 public interface OfferTemplateVersionCharspecUseRepository {
+    // The local mock implements these lookups. A JPA implementation needs the original schema mappings.
+    List<Long> findActionIdsByOfferTemplateVersionIdAndDomainId(Long offerTemplateVersionId, Integer domainId);
+
+    CharacteristicOfVersionDTO chooseCharacteristic(Long charSpecId, Integer domainId, Long offerTemplateVersionId);
+
+    List<Object[]> findTreeDataFromRateTable(Long charSpecId, Integer domainId, List<Long> actionIds);
+
+    List<Object[]> findActionDynamicFilterRateTable(Long charSpecId, Integer domainId, List<Long> actionIds);
+
+    List<Object[]> findActionPriorityFilterRateTable(Long charSpecId, Integer domainId, List<Long> actionIds);
+
+    List<Object[]> findActionPriceComponentBlockFilterRateTable(Long charSpecId, Integer domainId, List<Long> actionIds);
+
     @Query(value = "SELECT " +
             "apcm.action_id, " +
             "a.action_name, " +
@@ -43,6 +57,7 @@ public interface OfferTemplateVersionCharspecUseRepository {
             "ON nor.normalizer_id = rtc.normalizer_id " +
             "WHERE ncm.char_spec_id = :charSpecId and " +
             "ncm.domain_id = :domainId " +
+            "AND apcm.action_id IN (:actionIds) " +
             "ORDER BY " +
             "apcm.action_id, " +
             "apcm.price_component_id, " +
@@ -50,7 +65,10 @@ public interface OfferTemplateVersionCharspecUseRepository {
             "brtm.rate_table_id, " +
             "rtc.normalizer_id",
             nativeQuery = true)
-    List<Object[]> findTreeData(@Param("charSpecId") Long charSpecId, @Param("domainId") Integer domainId);
+    List<Object[]> findTreeData(
+            @Param("charSpecId") Long charSpecId,
+            @Param("domainId") Integer domainId,
+            @Param("actionIds") List<Long> actionIds);
 
     @Query(value = "SELECT DISTINCT " +
             "a.ACTION_ID, " +
@@ -76,6 +94,7 @@ public interface OfferTemplateVersionCharspecUseRepository {
             "ON nor.NORMALIZER_ID = rtc.NORMALIZER_ID " +
             "WHERE ncm.CHAR_SPEC_ID = :charspecId " +
             "AND ncm.DOMAIN_ID = :domainId " +
+            "AND a.ACTION_ID IN (:actionIds) " +
             "ORDER BY " +
             "a.ACTION_ID, " +
             "rf.RATING_FILTER_ID, " +
@@ -84,7 +103,8 @@ public interface OfferTemplateVersionCharspecUseRepository {
             nativeQuery = true)
     List<Object[]> findActionDynamicFilterRateTableNormalizer(
             @Param("charspecId") Long charspecId,
-            @Param("domainId") Integer domainId);
+            @Param("domainId") Integer domainId,
+            @Param("actionIds") List<Long> actionIds);
 
     @Query(value = "SELECT DISTINCT " +
             "a.ACTION_ID, " +
@@ -110,6 +130,7 @@ public interface OfferTemplateVersionCharspecUseRepository {
             "ON nor.NORMALIZER_ID = rtc.NORMALIZER_ID " +
             "WHERE ncm.CHAR_SPEC_ID = :charspecId " +
             "AND ncm.DOMAIN_ID = :domainId " +
+            "AND a.ACTION_ID IN (:actionIds) " +
             "ORDER BY " +
             "a.ACTION_ID, " +
             "rf.RATING_FILTER_ID, " +
@@ -118,7 +139,8 @@ public interface OfferTemplateVersionCharspecUseRepository {
             nativeQuery = true)
     List<Object[]> findActionPriorityFilterRateTableNormalizer(
             @Param("charspecId") Long charspecId,
-            @Param("domainId") Integer domainId);
+            @Param("domainId") Integer domainId,
+            @Param("actionIds") List<Long> actionIds);
 
     @Query(value = "SELECT DISTINCT apcm.ACTION_ID, a.ACTION_NAME, apcm.PRICE_COMPONENT_ID, pc.PRICE_COMPONENT_NAME, pcbm.BLOCK_ID, " +
             "b.BLOCK_NAME, " +
@@ -151,6 +173,7 @@ public interface OfferTemplateVersionCharspecUseRepository {
             "ON nor.NORMALIZER_ID = rtc.NORMALIZER_ID " +
             "WHERE ncm.CHAR_SPEC_ID = :charspecId " +
             "AND ncm.DOMAIN_ID = :domainId " +
+            "AND apcm.ACTION_ID IN (:actionIds) " +
             "ORDER BY " +
             "apcm.ACTION_ID, " +
             "apcm.PRICE_COMPONENT_ID, " +
@@ -159,5 +182,7 @@ public interface OfferTemplateVersionCharspecUseRepository {
             "rt.RATE_TABLE_ID, " +
             "nor.NORMALIZER_ID", nativeQuery = true)
     List<Object[]> findActionPriceComponentBlockFilterRateTableNormalizer(
-            @Param("charspecId") Long charspecId, @Param("domainId") Integer domainId);
+            @Param("charspecId") Long charspecId,
+            @Param("domainId") Integer domainId,
+            @Param("actionIds") List<Long> actionIds);
 }

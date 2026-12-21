@@ -14,8 +14,6 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     List<Category> getChildCategoryByCategoryParentId(Long parentId);
 
-    boolean existsByCategoryNameAndDomainId(String name, Integer domainId);
-
     @Query("select c from Category c where c.categoryName like :name escape '\\\\'")
     Category findName(@Param("name") String name);
 

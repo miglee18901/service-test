@@ -9,7 +9,7 @@
 ### Các bước xử lý
 
 1. **Kiểm tra đầu vào.** Hệ thống nhận `charSpecId` trên đường dẫn và `offerTemplateVersionId` trên query string. Nếu thiếu `offerTemplateVersionId` hoặc một trong hai ID sai định dạng số, API trả HTTP 400.
-2. **Lấy dữ liệu export.** Hệ thống lấy thông tin Characteristic theo `charSpecId`, `offerTemplateVersionId` và domain hiện tại. Hệ thống lấy các đối tượng sử dụng Characteristic theo `charSpecId` và domain, gồm nhánh Block Normal, Dynamic Reserve, Priority Filter và Block Filter.
+2. **Lấy dữ liệu export.** Hệ thống lấy thông tin Characteristic và danh sách Action thuộc `offerTemplateVersionId` trong domain hiện tại. Với mỗi nhóm Block Normal, Dynamic Reserve, Priority Filter và Block Filter, hệ thống lấy các đường dẫn sử dụng Characteristic qua Normalizer hoặc trực tiếp từ Rate Table. Cả tám truy vấn đều dùng cùng danh sách Action của phiên bản.
 3. **Ghép dữ liệu thành cây theo Action.** Hệ thống gom các nhánh có chung Action, rồi gom các đối tượng trùng ID dưới cùng cha và cùng cột Excel.
 4. **Tạo file Excel theo API được gọi.** Hệ thống chọn bố cục cột theo endpoint, tạo sheet `ListCharacteristic`, ghi tiêu đề và dữ liệu. Xem phần **Chi tiết xử lý file Excel** bên dưới.
 

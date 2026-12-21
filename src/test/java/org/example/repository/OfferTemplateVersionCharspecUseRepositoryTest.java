@@ -1,6 +1,5 @@
-package org.example.service;
+package org.example.repository;
 
-import org.example.repository.OfferTemplateVersionCharspecUseRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,13 +13,16 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class CharacteristicExportProjectionTest {
+class OfferTemplateVersionCharspecUseRepositoryTest {
     @Test
     void repositoryQueries_fourNativeQueries_bindNamedParametersWithMatchingCase() {
-        assertEquals(4, OfferTemplateVersionCharspecUseRepository.class.getDeclaredMethods().length);
+        int nativeQueryCount = 0;
         for (Method method : OfferTemplateVersionCharspecUseRepository.class.getDeclaredMethods()) {
             Query query = method.getAnnotation(Query.class);
-            assertNotNull(query);
+            if (query == null) {
+                continue;
+            }
+            nativeQueryCount++;
             assertTrue(query.nativeQuery());
             Set<String> bindings = new HashSet<>();
             for (Parameter parameter : method.getParameters()) bindings.add(parameter.getAnnotation(Param.class).value());
@@ -28,6 +30,8 @@ class CharacteristicExportProjectionTest {
             Matcher matcher = Pattern.compile(":([A-Za-z][A-Za-z0-9]*)").matcher(query.value());
             while (matcher.find()) placeholders.add(matcher.group(1));
             assertEquals(bindings, placeholders, method.getName());
+            assertTrue(bindings.contains("actionIds"), method.getName());
         }
+        assertEquals(4, nativeQueryCount);
     }
 }

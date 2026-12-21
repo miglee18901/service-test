@@ -7,14 +7,12 @@ import org.example.task.MultiRestCallable;
 
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicInteger;
 
 public class ThreadExecuteManager {
     private static final Logger logger = LogManager.getLogger(ThreadExecuteManager.class);
 
     private static ThreadExecuteManager instance;
     private final Map<Long, List<BatchParameter>> mapServerParamSet = new ConcurrentHashMap<>();
-    private final Map<String, AtomicInteger> mapExecuteKey = new ConcurrentHashMap<>();
     private final Map<String, BatchExecutionResponse> mapExecuteKeyToResponse = new ConcurrentHashMap<>();
     private final Map<String, List<ExecuteObj>> mapUserToListExecute = new ConcurrentHashMap<>();
     private final ExecutorService executorService;
@@ -96,10 +94,6 @@ public class ThreadExecuteManager {
         return mapServerParamSet;
     }
 
-    public Map<String, AtomicInteger> getMapExecuteKey() {
-        return mapExecuteKey;
-    }
-
     public Map<String, BatchExecutionResponse> getMapExecuteKeyToResponse() {
         return mapExecuteKeyToResponse;
     }
@@ -109,7 +103,6 @@ public class ThreadExecuteManager {
         if (instance != null) {
             instance.executorService.shutdownNow();
             instance.mapServerParamSet.clear();
-            instance.mapExecuteKey.clear();
             instance.mapExecuteKeyToResponse.clear();
             instance.mapUserToListExecute.clear();
             ExecutionProgressManager.getInstance().clear();

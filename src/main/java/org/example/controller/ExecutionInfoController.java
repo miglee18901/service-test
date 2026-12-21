@@ -59,10 +59,6 @@ public class ExecutionInfoController extends BaseResponseApi implements Executio
         return ResponseEntity.ok(progress);
     }
 
-    public ResponseEntity<BatchProgressResponse<?>> getBatchProgress(String executeKey, Long commandId, String username) {
-        return getBatchProgress(null, executeKey, commandId, username);
-    }
-
     @Override
     public Page<ExecutionInfo> findAll(Pageable pageable) {
         return repository.findAll(pageable);

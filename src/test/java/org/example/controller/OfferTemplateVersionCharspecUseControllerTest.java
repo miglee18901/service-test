@@ -1,13 +1,16 @@
-package org.example.service;
+package org.example.controller;
 
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.example.client.MockOfferTemplateVersionCharspecUseRepository;
-import org.example.controller.OfferTemplateVersionCharspecUseController;
 import org.example.dao.CharacteristicOfVersionDTO;
+import org.example.service.OfferTemplateVersionCharspecUseService;
 import org.junit.jupiter.api.BeforeEach;
+import org.example.utils.DomainAuthenticationFixture;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -15,25 +18,32 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.example.service.CharacteristicExcelExporterTest.assertNoOverlappingMerges;
-import static org.example.service.CharacteristicExcelExporterTest.mergedRanges;
+import static org.example.utils.ExcelTestAssertions.assertNoOverlappingMerges;
+import static org.example.utils.ExcelTestAssertions.mergedRanges;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-class CharacteristicExportApiTest {
+class OfferTemplateVersionCharspecUseControllerTest {
     private MockOfferTemplateVersionCharspecUseRepository repository;
     private MockMvc mvc;
 
     @BeforeEach
     void setup() {
+        DomainAuthenticationFixture.authenticate(1);
         repository = spy(new MockOfferTemplateVersionCharspecUseRepository());
         OfferTemplateVersionCharspecUseService service = new OfferTemplateVersionCharspecUseService(repository);
         mvc = MockMvcBuilders.standaloneSetup(new OfferTemplateVersionCharspecUseController(service)).build();
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test
@@ -90,12 +100,19 @@ class CharacteristicExportApiTest {
             java.nio.file.Files.write(java.nio.file.Paths.get(samplePath), response.getResponse().getContentAsByteArray());
         }
         org.mockito.InOrder order = inOrder(repository);
-        order.verify(repository).findTreeData(42L, 1);
+        List<Long> actionIds = Arrays.asList(2043L, 2938L, 2951L, 2956L, 2957L, 2958L, 2969L, 2970L, 2971L,
+                2973L, 2988L, 3001L, 3002L);
+        order.verify(repository).findActionIdsByOfferTemplateVersionIdAndDomainId(99L, 1);
         order.verify(repository).chooseCharacteristic(42L, 1, 99L);
-        order.verify(repository).findActionDynamicFilterRateTableNormalizer(42L, 1);
-        order.verify(repository).findActionPriorityFilterRateTableNormalizer(42L, 1);
-        order.verify(repository).findActionPriceComponentBlockFilterRateTableNormalizer(42L, 1);
-        order.verifyNoMoreInteractions();
+        order.verify(repository).findTreeData(42L, 1, actionIds);
+        order.verify(repository).findTreeDataFromRateTable(42L, 1, actionIds);
+        order.verify(repository).findActionDynamicFilterRateTableNormalizer(42L, 1, actionIds);
+        order.verify(repository).findActionDynamicFilterRateTable(42L, 1, actionIds);
+        order.verify(repository).findActionPriorityFilterRateTableNormalizer(42L, 1, actionIds);
+        order.verify(repository).findActionPriorityFilterRateTable(42L, 1, actionIds);
+        order.verify(repository).findActionPriceComponentBlockFilterRateTableNormalizer(42L, 1, actionIds);
+        order.verify(repository).findActionPriceComponentBlockFilterRateTable(42L, 1, actionIds);
+        verifyNoMoreInteractions(repository);
     }
 
     @Test
@@ -141,8 +158,8 @@ class CharacteristicExportApiTest {
     @Test
     void exportObjectCharspecUsesWithValue_missingValue_keepsValueColumn() throws Exception {
         for (String value : Arrays.asList(null, "")) {
-            doReturn(new CharacteristicOfVersionDTO(43L, 1, 99L,
-                    "Name", null, null, "Description", value)).when(repository).chooseCharacteristic(43L, 1, 99L);
+            doReturn(new CharacteristicOfVersionDTO(1L, 43L,
+                    "Name", null, "Description", value)).when(repository).chooseCharacteristic(43L, 1, 99L);
             MvcResult response = mvc.perform(get("/43/export-with-value").param("offerTemplateVersionId", "99"))
                     .andExpect(status().isOk()).andReturn();
             try (HSSFWorkbook workbook = new HSSFWorkbook(new ByteArrayInputStream(response.getResponse().getContentAsByteArray()))) {
@@ -179,7 +196,8 @@ class CharacteristicExportApiTest {
 
     @Test
     void exportObjectCharspecUses_emptyActionTree_exportsThreeRequestedBranches() throws Exception {
-        doReturn(java.util.Collections.emptyList()).when(repository).findTreeData(42L, 1);
+        doReturn(Collections.emptyList()).when(repository).findTreeData(eq(42L), eq(1), anyList());
+        doReturn(Collections.emptyList()).when(repository).findTreeDataFromRateTable(eq(42L), eq(1), anyList());
         MvcResult response = mvc.perform(get("/42/export").param("offerTemplateVersionId", "99"))
                 .andExpect(status().isOk()).andReturn();
         try (HSSFWorkbook workbook = new HSSFWorkbook(new ByteArrayInputStream(response.getResponse().getContentAsByteArray()))) {
@@ -191,11 +209,42 @@ class CharacteristicExportApiTest {
             assertEquals("703_MOCK Block filter", sheet.getRow(3).getCell(13).getStringCellValue());
             assertNoOverlappingMerges(sheet);
         }
-        verify(repository).findTreeData(42L, 1);
-        verify(repository).chooseCharacteristic(42L, 1, 99L);
-        verify(repository).findActionDynamicFilterRateTableNormalizer(42L, 1);
-        verify(repository).findActionPriorityFilterRateTableNormalizer(42L, 1);
-        verify(repository).findActionPriceComponentBlockFilterRateTableNormalizer(42L, 1);
+    }
+
+    @Test
+    void exportObjectCharspecUses_versionWithDirectRates_exportsOnlyItsActionsAndLeavesNormalizerCellsBlank()
+            throws Exception {
+        MvcResult response = mvc.perform(get("/42/export").param("offerTemplateVersionId", "100"))
+                .andExpect(status().isOk()).andReturn();
+        try (HSSFWorkbook workbook = new HSSFWorkbook(new ByteArrayInputStream(response.getResponse().getContentAsByteArray()))) {
+            Sheet sheet = workbook.getSheetAt(0);
+            assertEquals(7, sheet.getPhysicalNumberOfRows());
+            assertEquals("2043_PCRK.MK100.MIFT09", sheet.getRow(3).getCell(4).getStringCellValue());
+            Row directRates = sheet.getRow(6);
+            assertEquals("3003_MOCK Action with direct rates", directRates.getCell(4).getStringCellValue());
+            assertEquals("5241_MOCK Direct dynamic rate", directRates.getCell(6).getStringCellValue());
+            assertEquals("5242_MOCK Direct priority rate", directRates.getCell(9).getStringCellValue());
+            assertEquals("5243_MOCK Direct block filter rate", directRates.getCell(14).getStringCellValue());
+            assertEquals("5240_MOCK Direct block rate", directRates.getCell(16).getStringCellValue());
+            for (int normalizerColumn : new int[]{7, 10, 15, 17}) {
+                assertNull(directRates.getCell(normalizerColumn));
+            }
+            assertNoOverlappingMerges(sheet);
+        }
+    }
+
+    @Test
+    void exportObjectCharspecUses_versionWithoutActions_skipsPathQueries() throws Exception {
+        MvcResult response = mvc.perform(get("/42/export").param("offerTemplateVersionId", "101"))
+                .andExpect(status().isOk()).andReturn();
+        try (HSSFWorkbook workbook = new HSSFWorkbook(new ByteArrayInputStream(response.getResponse().getContentAsByteArray()))) {
+            Sheet sheet = workbook.getSheetAt(0);
+            assertEquals(4, sheet.getPhysicalNumberOfRows());
+            assertEquals("MOCK characteristic 42", sheet.getRow(3).getCell(0).getStringCellValue());
+            assertNull(sheet.getRow(3).getCell(4));
+        }
+        verify(repository).findActionIdsByOfferTemplateVersionIdAndDomainId(101L, 1);
+        verify(repository).chooseCharacteristic(42L, 1, 101L);
         verifyNoMoreInteractions(repository);
     }
 

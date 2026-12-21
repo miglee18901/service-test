@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Collections;
 
 public final class ExcelUtils {
     // MOCK value: ROW_INDEX was referenced but its declaration was not supplied.
@@ -21,15 +20,33 @@ public final class ExcelUtils {
 
     private ExcelUtils() { }
 
+    public enum ExportLevel {
+        ACTION(4, "action"), PRICE_COMPONENT(11, "PC"), BLOCK(12, "Block"),
+        DYNAMIC_FILTER(5, "Rating filter"), DYNAMIC_RATE(6, "Rate table"), DYNAMIC_NORMALIZER(7, "Normalize"),
+        PRIORITY_FILTER(8, "Rating filter"), PRIORITY_RATE(9, "Rate table"), PRIORITY_NORMALIZER(10, "Normalize"),
+        BLOCK_FILTER(13, "Rating filter"), FILTER_RATE(14, "Rate table"), FILTER_NORMALIZER(15, "Normalize"),
+        NORMAL_RATE(16, "Rate table"), NORMALIZER(17, "Normalize");
+
+        private final int column;
+        private final String type;
+
+        ExportLevel(int column, String type) {
+            this.column = column;
+            this.type = type;
+        }
+
+        public int getColumn() {
+            return column;
+        }
+
+        public String getType() {
+            return type;
+        }
+    }
+
     public static class ExcelUtilsForTask {
         private static final String[] FILTER_HEADERS = {"Rating Filter", "Rate Table", "Normalizer"};
         private static final String[] NORMAL_HEADERS = {"Rate Table", "Normalizer"};
-
-        public static ByteArrayInputStream exportGeoNetZoneDataTest(CharacteristicOfVersionDTO characteristic,
-                                                                    List<Tree> trees, String sheetName, String title)
-                throws IOException {
-            return exportGeoNetZoneDataTest(characteristic, trees, sheetName, title, Collections.emptyMap());
-        }
 
         public static ByteArrayInputStream exportGeoNetZoneDataTest(CharacteristicOfVersionDTO characteristic,
                                                                     List<Tree> trees, String sheetName, String title,

@@ -1,11 +1,10 @@
-package org.example.service;
+package org.example.utils;
 
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.*;
-import org.apache.poi.ss.util.CellRangeAddress;
+import org.example.dao.CategoryDTO;
 import org.example.dao.Tree;
 import org.example.dao.CharacteristicOfVersionDTO;
-import org.example.utils.ExcelUtils;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -13,14 +12,14 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
+import static org.example.utils.ExcelTestAssertions.assertNoOverlappingMerges;
+import static org.example.utils.ExcelTestAssertions.mergedRanges;
 import static org.junit.jupiter.api.Assertions.*;
 
-class CharacteristicExcelExporterTest {
-    private final CharacteristicOfVersionDTO characteristic = new CharacteristicOfVersionDTO(42L, 1, 99L,
-            "Tên đặc tính", "Giá trị mặc định", "apiName", "Mô tả");
+class ExcelUtilsTest {
+    private final CharacteristicOfVersionDTO characteristic = new CharacteristicOfVersionDTO(1L, 42L,
+            "Tên đặc tính", "Giá trị mặc định", null, "apiName", "Mô tả");
 
     @Test
     void exportGeoNetZoneDataTest_characteristicWithMetadata_writesHeadersStylesAndWidths() throws Exception {
@@ -68,7 +67,12 @@ class CharacteristicExcelExporterTest {
             Sheet sheet = workbook.getSheetAt(0);
             int[] columns = {5, 7, 8, 9, 4};
             for (int i = 0; i < trees.size(); i++) {
-                Cell cell = sheet.getRow(3 + i).getCell(columns[i]);
+                String location = "posIndex " + trees.get(i).getPosIndex()
+                        + ", Excel row " + (4 + i) + ", column index " + columns[i];
+                Row row = sheet.getRow(3 + i);
+                assertNotNull(row, location);
+                Cell cell = row.getCell(columns[i]);
+                assertNotNull(cell, location);
                 assertEquals("1_" + trees.get(i).getName(), cell.getStringCellValue());
                 assertEquals(13, workbook.getFontAt(cell.getCellStyle().getFontIndex()).getFontHeightInPoints());
             }
@@ -77,11 +81,12 @@ class CharacteristicExcelExporterTest {
 
     @Test
     void exportGeoNetZoneDataWithCharspecValue_characteristicWithValue_addsColumnComparedWithStandardExport() throws Exception {
-        CharacteristicOfVersionDTO dto = new CharacteristicOfVersionDTO(42L, 1, 99L,
-                "Name", null, null, "Description", "value");
+        CharacteristicOfVersionDTO dto = new CharacteristicOfVersionDTO(1L, 42L,
+                "Name", null, "Description", "value");
         List<Tree> trees = Collections.singletonList(node("action", 12));
         try (ByteArrayInputStream input = ExcelUtils.ExcelUtilsForTask.exportGeoNetZoneDataTest(dto,
-                trees, "ListCharacteristic", "Title"); HSSFWorkbook workbook = new HSSFWorkbook(input)) {
+                trees, "ListCharacteristic", "Title", Collections.emptyMap());
+             HSSFWorkbook workbook = new HSSFWorkbook(input)) {
             Sheet sheet = workbook.getSheetAt(0);
             assertEquals("Action", sheet.getRow(1).getCell(4).getStringCellValue());
             assertEquals("1_action", sheet.getRow(3).getCell(4).getStringCellValue());
@@ -101,8 +106,8 @@ class CharacteristicExcelExporterTest {
     @Test
     void exportGeoNetZoneDataWithCharspecValue_nullOrEmptyValue_keepsValueColumn() throws Exception {
         for (String value : Arrays.asList(null, "")) {
-            CharacteristicOfVersionDTO dto = new CharacteristicOfVersionDTO(42L, 1, 99L,
-                    "Name", null, null, "Description", value);
+            CharacteristicOfVersionDTO dto = new CharacteristicOfVersionDTO(1L, 42L,
+                    "Name", null, "Description", value);
             try (ByteArrayInputStream input = ExcelUtils.ExcelUtilsForTask.exportGeoNetZoneDataWithCharspecValue(dto,
                     Collections.singletonList(node("action", 12)), "ListCharacteristic", "Title", Collections.emptyMap());
                  HSSFWorkbook workbook = new HSSFWorkbook(input)) {
@@ -116,9 +121,9 @@ class CharacteristicExcelExporterTest {
 
     @Test
     void exportGeoNetZoneDataTest_nullMetadataAndFormulaLikeNodeText_writesBlankMetadataAndLiteralText() throws Exception {
-        CharacteristicOfVersionDTO dto = new CharacteristicOfVersionDTO(42L, 1, 99L, "Tên đặc tính");
+        CharacteristicOfVersionDTO dto = new CharacteristicOfVersionDTO(1L, 42L, "Tên đặc tính", null, null);
         try (ByteArrayInputStream input = ExcelUtils.ExcelUtilsForTask.exportGeoNetZoneDataTest(dto,
-                Collections.emptyList(), "ListCharacteristic", "List Characteristic ");
+                Collections.emptyList(), "ListCharacteristic", "List Characteristic ", Collections.emptyMap());
              HSSFWorkbook workbook = new HSSFWorkbook(input)) {
             Row row = workbook.getSheetAt(0).getRow(3);
             assertEquals("", row.getCell(1).getStringCellValue());
@@ -189,26 +194,8 @@ class CharacteristicExcelExporterTest {
         }
     }
 
-    static Stream<CellRangeAddress> mergedRanges(Sheet sheet) {
-        return IntStream.range(0, sheet.getNumMergedRegions()).mapToObj(sheet::getMergedRegion);
-    }
-
-    static void assertNoOverlappingMerges(Sheet sheet) {
-        for (int i = 0; i < sheet.getNumMergedRegions(); i++) {
-            CellRangeAddress first = sheet.getMergedRegion(i);
-            for (int j = i + 1; j < sheet.getNumMergedRegions(); j++) {
-                CellRangeAddress second = sheet.getMergedRegion(j);
-                boolean overlap = first.getFirstRow() <= second.getLastRow()
-                        && second.getFirstRow() <= first.getLastRow()
-                        && first.getFirstColumn() <= second.getLastColumn()
-                        && second.getFirstColumn() <= first.getLastColumn();
-                assertFalse(overlap, () -> first.formatAsString() + " overlaps " + second.formatAsString());
-            }
-        }
-    }
-
     private Tree node(String name, int posIndex) {
-        Tree tree = new Tree();
+        Tree tree = new CategoryDTO();
         tree.setId(1L);
         tree.setTreeType("action");
         tree.setName(name);
@@ -218,6 +205,6 @@ class CharacteristicExcelExporterTest {
 
     private ByteArrayInputStream export(List<Tree> trees) throws IOException {
         return ExcelUtils.ExcelUtilsForTask.exportGeoNetZoneDataTest(characteristic, trees,
-                "ListCharacteristic", "List Characteristic ");
+                "ListCharacteristic", "List Characteristic ", Collections.emptyMap());
     }
 }

@@ -225,6 +225,6 @@ Các thao tác dữ liệu trong repo dùng `MockCellImportGateway`, không th�
 | [PercentStatusDto.java](../src/main/java/org/example/dao/PercentStatusDto.java) | Response bước 10–12 |
 | [AsyncConfiguration.java](../src/main/java/org/example/config/AsyncConfiguration.java) | Executor ở bước 6 |
 | [CellInfoServiceTest.java](../src/test/java/org/example/service/CellInfoServiceTest.java) | Kiểm thử xử lý file, progress, lỗi và đóng session |
-| [CellImportApiTest.java](../src/test/java/org/example/service/CellImportApiTest.java) | Kiểm thử upload, chia nhóm và async |
+| [CellInfoControllerTest.java](../src/test/java/org/example/controller/CellInfoControllerTest.java) | Kiểm thử upload, chia nhóm và async |
 
 Tham khảo thêm [API, cấu hình và ví dụ curl](cell-import-api.md).
