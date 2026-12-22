@@ -2,6 +2,7 @@ package org.example.repository;
 
 import org.example.model.OfferTemplateVersionPolicyCharspecUse;
 
-public interface OfferTemplateVersionPolicyCharspecUseRepository {
+public interface OfferTemplateVersionPolicyCharspecUseRepository
+        extends OfferTemplateVersionPolicyCharspecProjectionRepository {
     OfferTemplateVersionPolicyCharspecUse findByIdAndDomainId(Long id, Integer domainId);
 }

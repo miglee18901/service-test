@@ -11,6 +11,7 @@ import org.example.utils.DomainAuthenticationFixture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -38,7 +39,7 @@ class OfferTemplateVersionCharspecUseControllerTest {
         DomainAuthenticationFixture.authenticate(1);
         repository = spy(new MockOfferTemplateVersionCharspecUseRepository());
         OfferTemplateVersionCharspecUseService service = new OfferTemplateVersionCharspecUseService(repository);
-        mvc = MockMvcBuilders.standaloneSetup(new OfferTemplateVersionCharspecUseController(service)).build();
+        mvc = MockMvcBuilders.standaloneSetup(controllerWithService(service)).build();
     }
 
     @AfterEach
@@ -253,7 +254,13 @@ class OfferTemplateVersionCharspecUseControllerTest {
         OfferTemplateVersionCharspecUseService service = mock(OfferTemplateVersionCharspecUseService.class);
         when(service.exportObjectsUseCharacteristic(42L, 99L)).thenThrow(new IOException("write failed"));
         IOException error = assertThrows(IOException.class, () ->
-                new OfferTemplateVersionCharspecUseController(service).exportObjectCharspecUses(42L, 99L));
+                controllerWithService(service).exportObjectCharspecUses(42L, 99L));
         assertEquals("write failed", error.getMessage());
+    }
+
+    private OfferTemplateVersionCharspecUseController controllerWithService(OfferTemplateVersionCharspecUseService service) {
+        OfferTemplateVersionCharspecUseController controller = new OfferTemplateVersionCharspecUseController();
+        ReflectionTestUtils.setField(controller, "offerTemplateVersionCharspecUseService", service);
+        return controller;
     }
 }

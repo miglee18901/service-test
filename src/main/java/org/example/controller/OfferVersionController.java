@@ -1,6 +1,7 @@
 package org.example.controller;
 
 import org.example.config.OfferVersionConfiguration;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -11,11 +12,8 @@ import java.util.Map;
 
 @RestController
 public class OfferVersionController {
-    private final OfferVersionConfiguration configuration;
-
-    public OfferVersionController(OfferVersionConfiguration configuration) {
-        this.configuration = configuration;
-    }
+    @Autowired
+    private OfferVersionConfiguration configuration;
 
     @GetMapping(value = "/offer-versions", produces = MediaType.APPLICATION_JSON_VALUE)
     public Map<String, List<Long>> getOfferVersions() {

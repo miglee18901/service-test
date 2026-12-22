@@ -3,6 +3,10 @@ package org.example.controller;
 import org.example.service.OfferTemplateVersionPolicyCharspecUseService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -10,7 +14,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.ByteArrayInputStream;
 
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -19,16 +22,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@ExtendWith(MockitoExtension.class)
 class OfferTemplateVersionPolicyCharspecUseControllerTest {
     private static final String EXPORT_PATH = "/offer-template-version-policy-charspec-use/{policyCharspecUseId}/export";
 
-    private final OfferTemplateVersionPolicyCharspecUseService service =
-            mock(OfferTemplateVersionPolicyCharspecUseService.class);
+    @Mock
+    private OfferTemplateVersionPolicyCharspecUseService service;
+
+    @InjectMocks
+    private OfferTemplateVersionPolicyCharspecUseController controller;
+
     private MockMvc mvc;
 
     @BeforeEach
     void setup() {
-        mvc = MockMvcBuilders.standaloneSetup(new OfferTemplateVersionPolicyCharspecUseController(service)).build();
+        mvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
     @Test

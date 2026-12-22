@@ -3,6 +3,7 @@ package org.example.controller;
 import org.example.service.OfferTemplateVersionCharspecUseService;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -19,11 +20,8 @@ public class OfferTemplateVersionCharspecUseController {
     // These values were not visible in the screenshots; this is the local filename.
     private static final String FILE_EXPORT = "ObjectsUseCharspec";
     private static final String EXTENSION = ".xls";
-    private final OfferTemplateVersionCharspecUseService offerTemplateVersionCharspecUseService;
-
-    public OfferTemplateVersionCharspecUseController(OfferTemplateVersionCharspecUseService service) {
-        this.offerTemplateVersionCharspecUseService = service;
-    }
+    @Autowired
+    private OfferTemplateVersionCharspecUseService offerTemplateVersionCharspecUseService;
 
     @GetMapping("/{charSpecId}/export")
     public ResponseEntity<Resource> exportObjectCharspecUses(@PathVariable Long charSpecId,

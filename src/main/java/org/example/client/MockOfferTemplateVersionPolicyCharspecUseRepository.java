@@ -2,10 +2,11 @@ package org.example.client;
 
 import org.example.constants.ReferTypeConstants;
 import org.example.model.OfferTemplateVersionPolicyCharspecUse;
+import org.example.model.OfferVersionPolicyCharspecValueUse;
 import org.example.model.PolicyCharspec;
 import org.example.model.ReferTable;
-import org.example.repository.OfferTemplateVersionPolicyCharspecProjectionRepository;
 import org.example.repository.OfferTemplateVersionPolicyCharspecUseRepository;
+import org.example.repository.OfferVersionPolicyCharspecValueUseRepository;
 import org.example.repository.PolicyCharspecRepository;
 import org.example.repository.ReferTableRepository;
 import org.springframework.context.annotation.Bean;
@@ -19,7 +20,7 @@ import java.util.Set;
 /** Local demo data for the policy export. Each object can be downloaded with offer version 99. */
 @Configuration(proxyBeanMethods = false)
 public class MockOfferTemplateVersionPolicyCharspecUseRepository
-        implements OfferTemplateVersionPolicyCharspecUseRepository, OfferTemplateVersionPolicyCharspecProjectionRepository {
+        implements OfferTemplateVersionPolicyCharspecUseRepository {
     private static final Long ACTION_ID = 2043L;
     private static final Long RESERVE_INFO_ID = 9001L;
     private static final Long COMPONENT_ID = 3964L;
@@ -68,6 +69,30 @@ public class MockOfferTemplateVersionPolicyCharspecUseRepository
         }
         return new OfferTemplateVersionPolicyCharspecUse(
                 id, 1000L + id, objectType.objectId, "policy_" + id, objectType.name());
+    }
+
+    @Bean
+    public OfferVersionPolicyCharspecValueUseRepository offerVersionPolicyCharspecValueUseRepository() {
+        return new OfferVersionPolicyCharspecValueUseRepository() {
+            @Override
+            public OfferVersionPolicyCharspecValueUse findByIdAndDomainId(Long id, Integer domainId) {
+                OfferTemplateVersionPolicyCharspecUse use =
+                        MockOfferTemplateVersionPolicyCharspecUseRepository.this.findByIdAndDomainId(id, domainId);
+                return use == null ? null : new OfferVersionPolicyCharspecValueUse(
+                        use.getId(), use.getCharspecId(), use.getApiParameterName(), use.getDescription(), "MOCK policy value");
+            }
+
+            @Override
+            public Set<Long> findAllObjectIdByOfferTemplateVersionPolicyCharspecUse(
+                    String apiParameterName, Long charspecId, Long offerVersionId, Integer domainId) {
+                OfferTemplateVersionPolicyCharspecUse use =
+                        MockOfferTemplateVersionPolicyCharspecUseRepository.this.findByIdAndDomainId(charspecId - 1000L, domainId);
+                if (use == null || !use.getApiParameterName().equals(apiParameterName) || !Long.valueOf(99L).equals(offerVersionId)) {
+                    return Collections.emptySet();
+                }
+                return Collections.singleton(use.getObjectId());
+            }
+        };
     }
 
     @Bean
