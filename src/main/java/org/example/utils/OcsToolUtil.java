@@ -17,6 +17,12 @@ public final class OcsToolUtil {
 
     private OcsToolUtil() { }
 
+    public static String getAccessToken(String host, String clientId, String clientSecret) {
+        if (host == null || host.trim().isEmpty() || clientId == null || clientId.trim().isEmpty()
+                || clientSecret == null || clientSecret.trim().isEmpty()) return null;
+        return "mock-access-token";
+    }
+
     // Helper implementation is local: the source of these methods is not shown.
     public static String parseParameter(String code, List<OcsVcParameterDTO> parameters) {
         for (OcsVcParameterDTO parameter : parameters) {

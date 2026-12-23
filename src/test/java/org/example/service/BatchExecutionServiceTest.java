@@ -10,6 +10,7 @@ import org.example.task.MultiRestCallable;
 import org.example.utils.OcsToolUtil;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.test.util.ReflectionTestUtils;
 import javax.validation.Validation;
 import javax.validation.ValidatorFactory;
 import java.nio.file.*;
@@ -31,8 +32,7 @@ class BatchExecutionServiceTest {
         validators = Validation.buildDefaultValidatorFactory();
         properties = new ApplicationProperties();
         properties.getExecuteConfig().setMaxThread(3);
-        ocsService = new OcsToolBatchExecutionService(properties, new MockBatchExecutionClient(),
-                validators.getValidator(), new ObjectMapper(), directory.toString());
+        ocsService = createService(directory.toString());
         service = new BatchExecutionService(ocsService);
     }
 
@@ -177,12 +177,21 @@ class BatchExecutionServiceTest {
     @Test
     void executeBatch_logWriteFailure_returnsFailureAndClearsTracking() throws Exception {
         Path file = Files.createTempFile(directory, "file", ".txt");
-        OcsToolBatchExecutionService failing = new OcsToolBatchExecutionService(properties,
-                new MockBatchExecutionClient(), validators.getValidator(), new ObjectMapper(), file.toString());
+        OcsToolBatchExecutionService failing = createService(file.toString());
         BatchExecutionResponse response = new BatchExecutionService(failing).executeBatch(request(1), "operator");
         assertEquals(500, response.getStatus());
         assertEquals("-1", response.getRetn());
         assertTrackingCleared();
+    }
+
+    private OcsToolBatchExecutionService createService(String logDirectory) {
+        OcsToolBatchExecutionService instance = new OcsToolBatchExecutionService();
+        ReflectionTestUtils.setField(instance, "applicationProperties", properties);
+        ReflectionTestUtils.setField(instance, "client", new MockBatchExecutionClient());
+        ReflectionTestUtils.setField(instance, "validator", validators.getValidator());
+        ReflectionTestUtils.setField(instance, "objectMapper", new ObjectMapper());
+        ReflectionTestUtils.setField(instance, "logDirectory", logDirectory);
+        return instance;
     }
 
     @Test
@@ -226,8 +235,9 @@ class BatchExecutionServiceTest {
 
     @Test
     void executeSingle_validRequest_exposesResultThroughProgressApi() {
-        OcsToolSingleExecutionService singleService = new OcsToolSingleExecutionService(
-                new MockBatchExecutionClient(), validators.getValidator(), properties);
+        OcsToolSingleExecutionService singleService = new OcsToolSingleExecutionService();
+        ReflectionTestUtils.setField(singleService, "validator", validators.getValidator());
+        ReflectionTestUtils.setField(singleService, "properties", properties);
         BatchExecutionService adapter = new BatchExecutionService(ocsService, singleService);
         BatchExecutionRequest batch = request(1);
         SingleExecutionRequest request = new SingleExecutionRequest();

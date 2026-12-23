@@ -1,6 +1,5 @@
 package org.example.service;
 
-import org.example.client.MockBatchExecutionClient;
 import org.example.constants.HttpRequestConstants;
 import org.example.constants.ServiceConstants;
 import org.example.dao.*;
@@ -8,6 +7,7 @@ import org.example.utils.ConnectionManager;
 import org.example.utils.HttpClientUtil;
 import org.example.utils.OcsToolUtil;
 import org.springframework.http.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
@@ -19,16 +19,11 @@ import java.util.*;
 
 @Service
 public class OcsToolSingleExecutionService {
-    private final MockBatchExecutionClient client;
-    private final Validator validator;
-    private final org.example.config.ApplicationProperties properties;
-
-    public OcsToolSingleExecutionService(MockBatchExecutionClient client, Validator validator,
-                                         org.example.config.ApplicationProperties properties) {
-        this.client = client;
-        this.validator = validator;
-        this.properties = properties;
-    }
+    private static String accessToken;
+    @Autowired
+    private Validator validator;
+    @Autowired
+    private org.example.config.ApplicationProperties properties;
 
     public SingleExecutionResponse executeSingle(SingleExecutionRequest request, String username) {
         if (request == null || request.getRunId() == null || request.getRunId().trim().isEmpty()) {
@@ -64,7 +59,7 @@ public class OcsToolSingleExecutionService {
         long startTime = System.currentTimeMillis();
         CommandRequest commandRequest = buildCommandRequest(request);
         ExecutionProgressManager.getInstance().increment(runId);
-        boolean tokenAvailable = checkToken(request.getAuthServer());
+        boolean tokenAvailable = checkToken(request.getServer(), false);
         ExecutionProgressManager.getInstance().increment(runId);
         SingleExecutionResponse executionResponse = tokenAvailable
                 ? executeSingle(commandRequest, request.getServer(), request.getAuthServer(),
@@ -104,7 +99,7 @@ public class OcsToolSingleExecutionService {
                     properties.getExecuteConfig().getTimeoutExecuteMilli(), properties.getExecuteConfig().getTimeoutExecuteMilli());
             HttpHeaders headers = new HttpHeaders();
             headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
-            headers.setBearerAuth("mock-access-token");
+            headers.setBearerAuth(accessToken);
             if (commandRequest.getHeader() != null) commandRequest.getHeader().forEach(headers::add);
             HttpEntity<String> entity = new HttpEntity<>(commandRequest.getBody(), headers);
             ExecutionProgressManager.getInstance().increment(runId);
@@ -129,7 +124,7 @@ public class OcsToolSingleExecutionService {
             return response;
         } catch (HttpClientErrorException.Unauthorized unauthorized) {
             if (retryTime > 0) return failure("GET_TOKEN_FAIL_LIMIT", 0);
-            if (checkToken(authServer, true)) {
+            if (checkToken(server, true)) {
                 return executeSingle(commandRequest, server, authServer, successCode, retryTime + 1, request, runId);
             }
             return failure("GET_TOKEN_FAIL", 0);
@@ -138,12 +133,24 @@ public class OcsToolSingleExecutionService {
         }
     }
 
-    private boolean checkToken(BatchExecutionRequest.AuthServer authServer) {
-        return authServer != null && client.checkToken(authServer);
+    private synchronized boolean checkToken(OcsVcServerDTO authServer, boolean isRefresh) {
+        if (isRefresh || accessToken == null || accessToken.isEmpty()) {
+            if (authServer == null) {
+                accessToken = null;
+                return false;
+            }
+            accessToken = OcsToolUtil.getAccessToken(authServer.getHost(),
+                    properties.getConnectionConfig().getAuthClientId(),
+                    properties.getConnectionConfig().getAuthClientSecret());
+        }
+        if (accessToken == null || accessToken.isEmpty()) {
+            return false;
+        }
+        return true;
     }
 
-    private boolean checkToken(BatchExecutionRequest.AuthServer authServer, boolean refresh) {
-        return checkToken(authServer);
+    static synchronized void clearCachedAccessToken() {
+        accessToken = null;
     }
 
     private SingleExecutionResponse failure(String description, long start) {

@@ -10,6 +10,13 @@ import org.springframework.stereotype.Component;
 @Getter @Setter
 public class ApplicationProperties {
     private ExecuteConfig executeConfig = new ExecuteConfig();
+    private ConnectionConfig connectionConfig = new ConnectionConfig();
+
+    @Getter @Setter
+    public static class ConnectionConfig {
+        private String authClientId = "mock-client";
+        private String authClientSecret = "mock-secret";
+    }
 
     @Getter @Setter
     public static class ExecuteConfig {

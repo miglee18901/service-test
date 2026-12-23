@@ -9,6 +9,7 @@ import org.example.constants.HttpRequestConstants;
 import org.example.constants.ServiceConstants;
 import org.example.dao.*;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.PreDestroy;
@@ -23,22 +24,17 @@ import java.util.*;
 @Service
 public class OcsToolBatchExecutionService {
     private static final Logger logger = LogManager.getLogger(OcsToolBatchExecutionService.class);
-    private final ApplicationProperties applicationProperties;
-    private final MockBatchExecutionClient client;
-    private final Validator validator;
-    private final ObjectMapper objectMapper;
-    private final Path logDirectory;
+    @Autowired
+    private ApplicationProperties applicationProperties;
+    @Autowired
+    private MockBatchExecutionClient client;
+    @Autowired
+    private Validator validator;
+    @Autowired
+    private ObjectMapper objectMapper;
+    @Value("${app.batch-execution.log-directory:target/batch-logs}")
+    private String logDirectory = "target/batch-logs";
     private String accessToken;
-
-    public OcsToolBatchExecutionService(ApplicationProperties applicationProperties,
-                                        MockBatchExecutionClient client, Validator validator, ObjectMapper objectMapper,
-                                        @Value("${app.batch-execution.log-directory:target/batch-logs}") String logDirectory) {
-        this.applicationProperties = applicationProperties;
-        this.client = client;
-        this.validator = validator;
-        this.objectMapper = objectMapper;
-        this.logDirectory = Paths.get(logDirectory);
-    }
 
     public BatchExecutionResponse executeBatch(BatchExecutionRequest request) {
         logger.info("============== START EXECUTE BATCH ==============");
