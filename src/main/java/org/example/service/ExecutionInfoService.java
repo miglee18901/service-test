@@ -21,7 +21,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 
-import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -76,6 +75,7 @@ public class ExecutionInfoService {
         }
 
         Long executionInfoHistoryId = executionInfoHistoryService.checkOldExecutionHistory(findExecution);
+        executionInfoRepository.updateStartExecutionTime(findExecution.getId());
         Map<String, Object> responseAPI;
         ResponseEntity<String> response;
         try {
@@ -98,9 +98,6 @@ public class ExecutionInfoService {
                 if (executionInfo == null) {
                     return new BaseResponse(HttpStatus.CONFLICT.value(), "Start fail !", null);
                 }
-
-                executionInfo.setStartExecutionTime(new Date());
-                executionInfo = executionInfoRepository.save(executionInfo);
                 executionUserLogService.log(executionInfo, ExecutionInfoAction.START, userDetails.getUsername());
                 ExecutionUploadTask task = new ExecutionUploadTask(executionInfo, executionInfoRepository, handleTestCaseMin10, timeout, timeSleep);
                 taskExecutor.execute(task);

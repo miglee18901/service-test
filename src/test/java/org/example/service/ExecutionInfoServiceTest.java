@@ -22,7 +22,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.Collections;
-import java.util.Date;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -139,27 +138,19 @@ class ExecutionInfoServiceTest {
     }
 
     @Test
-    void start_validExecution_setsStartExecutionTimeBeforeSaving() throws JsonProcessingException {
+    void start_validExecution_updatesStartExecutionTimeWithQuery() throws JsonProcessingException {
         ExecutionInfo initial = validExecution(1L);
         ExecutionInfo returned = validExecution(2L);
         when(executionInfoRepository.findOne(1L)).thenReturn(initial);
         when(executionInfoRepository.findOne(2L)).thenReturn(returned);
-        when(executionInfoRepository.save(any(ExecutionInfo.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(executionInfoHistoryService.checkOldExecutionHistory(initial)).thenReturn(10L);
         when(executionInfoHistoryService.getMaxExecutionHistory()).thenReturn(20L);
         mockApiResponse(ResponseEntity.ok("{\"id\":2}"));
         mockParsedResponse(apiResponseWithId(2L));
-        Date beforeStart = new Date();
 
         executionInfoService.start(1L, new UserDetails("tester"));
 
-        Date afterStart = new Date();
-        ArgumentCaptor<ExecutionInfo> savedExecution = ArgumentCaptor.forClass(ExecutionInfo.class);
-        verify(executionInfoRepository).save(savedExecution.capture());
-        Date startExecutionTime = savedExecution.getValue().getStartExecutionTime();
-        assertNotNull(startExecutionTime);
-        assertFalse(startExecutionTime.before(beforeStart));
-        assertFalse(startExecutionTime.after(afterStart));
+        verify(executionInfoRepository).updateStartExecutionTime(1L);
     }
 
     @Test
@@ -168,7 +159,6 @@ class ExecutionInfoServiceTest {
         ExecutionInfo returned = validExecution(2L);
         when(executionInfoRepository.findOne(1L)).thenReturn(initial);
         when(executionInfoRepository.findOne(2L)).thenReturn(returned);
-        when(executionInfoRepository.save(returned)).thenReturn(returned);
         when(executionInfoHistoryService.checkOldExecutionHistory(initial)).thenReturn(10L);
         when(executionInfoHistoryService.getMaxExecutionHistory()).thenReturn(20L);
         mockApiResponse(ResponseEntity.ok("{\"id\":2}"));
@@ -179,7 +169,6 @@ class ExecutionInfoServiceTest {
         assertEquals(HttpStatus.OK.value(), response.getStatus());
         assertEquals("10", ((Map<?, ?>) response.getData()).get("executionInfoHistoryId"));
         assertEquals("20", ((Map<?, ?>) response.getData()).get("maxExecutionHistory"));
-        assertNotNull(returned.getStartExecutionTime());
         verify(executionUserLogService).log(returned, ExecutionInfoAction.START, "tester");
         ArgumentCaptor<Runnable> task = ArgumentCaptor.forClass(Runnable.class);
         verify(taskExecutor).execute(task.capture());
