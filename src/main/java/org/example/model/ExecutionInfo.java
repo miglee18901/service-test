@@ -3,12 +3,14 @@ package org.example.model;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 
 import javax.persistence.*;
 import java.util.Date;
 import java.util.List;
 
 @Entity
+@DynamicUpdate
 @Table(name = "execution_info")
 @Getter
 @Setter

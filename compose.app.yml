@@ -1,0 +1,52 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: "${MYSQL_DATABASE:-service_test}"
+      MYSQL_USER: "${DB_USERNAME:-service_test}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD in .env.docker}"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env.docker}"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -Nse 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+  app:
+    build: .
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: dev,elk
+      DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-service_test}?sslMode=DISABLED&allowPublicKeyRetrieval=true&connectionTimeZone=${DB_TIME_ZONE:-Asia/Barnaul}"
+      DB_USERNAME: "${DB_USERNAME:-service_test}"
+      DB_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD in .env.docker}"
+      SPRING_SECURITY_USER_NAME: "${APP_USERNAME:-service_test}"
+      SPRING_SECURITY_USER_PASSWORD: "${APP_PASSWORD:?Set APP_PASSWORD in .env.docker}"
+      EXECUTION_API_URL: "${EXECUTION_API_URL:-http://host.docker.internal:8081/api/executions}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - app-logs:/app/logs/elk
+      - ./config/offer-versions.csv:/app/config/offer-versions.csv:ro
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    restart: unless-stopped
+
+  logstash:
+    volumes:
+      - type: volume
+        source: app-logs
+        target: /var/log/service-test-docker
+        read_only: true
+        volume:
+          nocopy: true
+
+volumes:
+  mysql-data:
+  app-logs:

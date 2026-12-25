@@ -1,0 +1,13 @@
+logging:
+  file:
+    name: logs/elk/service-test.log
+  charset:
+    file: UTF-8
+  pattern:
+    file: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX,UTC} %-5level [%thread] %logger - %msg%n%ex"
+  logback:
+    rollingpolicy:
+      file-name-pattern: logs/elk/service-test.%d{yyyy-MM-dd}.%i.log
+      max-file-size: 10MB
+      max-history: 7
+      total-size-cap: 200MB

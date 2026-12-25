@@ -71,6 +71,44 @@ mvn spring-boot:run
 
 The service starts at `http://localhost:8080`.
 
+## Chạy ứng dụng, MySQL và ELK bằng Docker
+
+Sao chép `.env.docker.example` thành `.env.docker` và điền ba mật khẩu `DB_PASSWORD`, `MYSQL_ROOT_PASSWORD` và `APP_PASSWORD`. Từ thư mục gốc của dự án, chạy:
+
+```sh
+docker compose --env-file .env.docker -f compose.elk.yml -f compose.app.yml up -d --build
+docker compose --env-file .env.docker -f compose.elk.yml -f compose.app.yml ps
+```
+
+- API chạy tại `http://127.0.0.1:8080/api`. Có thể đổi cổng trên máy bằng `APP_PORT`. Đăng nhập bằng `APP_USERNAME` và `APP_PASSWORD` trong `.env.docker`.
+- MySQL chỉ mở cổng trong mạng Docker. Ứng dụng dùng tài khoản `DB_USERNAME` và Hibernate tạo schema trên cơ sở dữ liệu mới. Dữ liệu MySQL trên máy chủ hiện tại cần được nhập riêng nếu muốn dùng lại.
+- File `config/offer-versions.csv` được gắn vào ứng dụng ở chế độ chỉ đọc. Đặt `EXECUTION_API_URL` nếu API thực thi dùng địa chỉ khác với mặc định `http://host.docker.internal:8081/api/executions`.
+- Kibana chạy tại `http://127.0.0.1:5601`. Logstash đọc log từ volume của ứng dụng và từ thư mục log cục bộ.
+
+Dùng hai tệp Compose ở lệnh `down` để dừng toàn bộ hệ thống và giữ lại dữ liệu trong các volume. MySQL dùng thông tin đăng nhập trong `.env.docker` để khởi tạo volume mới. Nếu volume đã tồn tại, đổi mật khẩu trong MySQL trước khi cập nhật cấu hình ứng dụng.
+
+## Xem log với Kibana trên máy phát triển
+
+Từ thư mục gốc của dự án, chạy Elasticsearch, Logstash và Kibana bằng Docker Compose:
+
+```sh
+docker compose -f compose.elk.yml up -d
+```
+
+Khởi động ứng dụng bằng `mvn spring-boot:run` từ cùng thư mục. Cấu hình mặc định kích hoạt hai profile `dev,elk`. Nếu IDE hoặc biến môi trường ghi đè profile, thêm `elk` vào danh sách đang dùng. Ứng dụng ghi log vào `logs/elk/service-test.log`. Logstash đọc cả các tệp đã xoay vòng, gộp stack trace và gửi sự kiện vào data stream `logs-service_test-local`.
+
+Mở [Kibana Discover](http://127.0.0.1:5601/app/discover). Trên bản cài mới, sau khi có log đầu tiên, tạo data view với index pattern `logs-service_test-local` và trường thời gian `@timestamp`. Lọc theo `log.level : "ERROR"` để xem lỗi hoặc theo `log.logger` để tìm log của một lớp.
+
+Cấu hình một node này dùng cho máy phát triển cá nhân. Kibana chỉ lắng nghe trên loopback, Elasticsearch và Logstash dùng mạng nội bộ của Compose. Stack chạy không có xác thực. Lệnh `docker compose -f compose.elk.yml down` dừng stack và giữ dữ liệu cùng vị trí đọc log trong các volume.
+
+### Lịch sử thay đổi các bảng nghiệp vụ
+
+Khi profile `elk` hoạt động, Hibernate ghi sự kiện `create`, `update` hoặc `delete` sau khi giao dịch commit. Cấu hình áp dụng cho các bảng JPA trong dự án gồm `category`, `cronjob`, `cronjob_execution`, `execution_element`, `execution_info`, `execution_info_history` và `test_case`. Mỗi bản ghi đổi trạng thái trong một cập nhật hàng loạt có sự kiện riêng.
+
+Trong Kibana Discover, chọn **Service Test** và lọc theo `audit.table : "test_case" and audit.record_id : 42` (thay bảng và ID theo bản ghi cần tra). Có thể thêm `audit.action : "update"` để xem riêng các lần sửa. Mở `audit.before` và `audit.after` để xem dữ liệu trước và sau. Quan hệ được ghi theo ID. Trường `audit.actor` xuất hiện khi ứng dụng có danh tính đã xác thực. Trường cấu hình môi trường `envInfo` được loại khỏi audit.
+
+Giao dịch rollback và thao tác cập nhật giữ nguyên giá trị không tạo sự kiện. Phạm vi audit là các thay đổi entity qua Hibernate. SQL trực tiếp, thao tác bulk SQL/JPQL mới và thay đổi do cơ sở dữ liệu tự thực hiện nằm ngoài phạm vi này.
+
 ## Cấu hình danh sách Offer Version
 
 ### Các tham số cấu hình

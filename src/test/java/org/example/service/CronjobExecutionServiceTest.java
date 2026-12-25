@@ -231,10 +231,9 @@ class CronjobExecutionServiceTest {
 
     @Test
     void changeStatus_matchingCurrentStatus_updatesToExpectedStatusAndSyncsScheduler() {
-        CronjobExecution before = mapping(100L, 1L, 10L, true);
         CronjobExecution after = mapping(100L, 1L, 10L, false);
         when(repository.findById(100L))
-                .thenReturn(Optional.of(before), Optional.of(after));
+                .thenReturn(Optional.of(after));
         when(repository.updateStatusIfMatches(100L, true, false))
                 .thenReturn(1);
 

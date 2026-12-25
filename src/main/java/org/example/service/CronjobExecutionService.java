@@ -96,14 +96,13 @@ public class CronjobExecutionService {
 
     @Transactional
     public CronjobExecutionResponse changeStatus(Long id, ChangeStatusRequest request) {
-        CronjobExecution mapping = getEntity(id);
-        Long cronjobId = mapping.getCronjob().getId();
         int updated = repository.updateStatusIfMatches(id, request.getStatus(), request.getExpectedStatus());
+        CronjobExecution refreshed = getEntity(id);
         if (updated == 0) {
             throw conflict(STALE_MESSAGE);
         }
+        Long cronjobId = refreshed.getCronjob().getId();
         CronjobService.afterCommit(() -> schedulerService.scheduleIfNecessary(cronjobId));
-        CronjobExecution refreshed = getEntity(id);
         return CronjobExecutionResponse.from(refreshed);
     }
 

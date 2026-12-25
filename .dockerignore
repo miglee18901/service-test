@@ -1,0 +1,7 @@
+**
+!pom.xml
+!src/
+!src/**
+!config/
+!config/offer-versions.csv
+!Dockerfile

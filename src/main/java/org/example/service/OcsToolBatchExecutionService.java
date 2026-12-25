@@ -193,8 +193,8 @@ public class OcsToolBatchExecutionService {
     }
 
     private String writeLogToTextFile(BatchExecutionRequest request, BatchExecutionResponse response) throws IOException {
-        Files.createDirectories(logDirectory);
-        Path file = Files.createTempFile(logDirectory, "batch-", ".txt");
+        Path directory = Files.createDirectories(Paths.get(logDirectory));
+        Path file = Files.createTempFile(directory, "batch-", ".txt");
         objectMapper.writerWithDefaultPrettyPrinter().writeValue(file.toFile(), response);
         return file.toString();
     }
