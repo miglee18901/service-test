@@ -13,12 +13,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
+import org.mockito.InOrder;
 import org.mockito.MockitoAnnotations;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.Collections;
@@ -37,6 +41,8 @@ class ExecutionInfoServiceTest {
     private RestTemplate restTemplate;
     private ObjectMapper objectMapper;
     private TaskExecutor taskExecutor;
+    private PlatformTransactionManager transactionManager;
+    private SimpleTransactionStatus transactionStatus;
 
     private ExecutionInfoService executionInfoService;
     private ExecuteVimProperties executeVimProperties;
@@ -51,8 +57,11 @@ class ExecutionInfoServiceTest {
         objectMapper = mock(ObjectMapper.class);
         taskExecutor = mock(TaskExecutor.class);
         executeVimProperties = mock(ExecuteVimProperties.class);
+        transactionManager = mock(PlatformTransactionManager.class);
+        transactionStatus = new SimpleTransactionStatus();
+        when(transactionManager.getTransaction(any(TransactionDefinition.class))).thenReturn(transactionStatus);
         executionInfoService = new ExecutionInfoService(executionInfoRepository, executionInfoHistoryService, executionUserLogService,
-                restTemplate, EXECUTION_API_URL, objectMapper, taskExecutor, executeVimProperties);
+                restTemplate, EXECUTION_API_URL, objectMapper, taskExecutor, executeVimProperties, transactionManager);
     }
 
     @Test
@@ -138,7 +147,7 @@ class ExecutionInfoServiceTest {
     }
 
     @Test
-    void start_validExecution_updatesStartExecutionTimeWithQuery() throws JsonProcessingException {
+    void start_validExecution_commitsPreparationBeforeCallingApi() throws JsonProcessingException {
         ExecutionInfo initial = validExecution(1L);
         ExecutionInfo returned = validExecution(2L);
         when(executionInfoRepository.findOne(1L)).thenReturn(initial);
@@ -150,7 +159,13 @@ class ExecutionInfoServiceTest {
 
         executionInfoService.start(1L, new UserDetails("tester"));
 
-        verify(executionInfoRepository).updateStartExecutionTime(1L);
+        InOrder order = inOrder(transactionManager, executionInfoHistoryService, executionInfoRepository, restTemplate);
+        order.verify(transactionManager).getTransaction(any(TransactionDefinition.class));
+        order.verify(executionInfoHistoryService).checkOldExecutionHistory(initial);
+        order.verify(executionInfoRepository).updateStartExecutionTime(1L);
+        order.verify(transactionManager).commit(transactionStatus);
+        order.verify(restTemplate).exchange(eq(EXECUTION_API_URL + "/1"), eq(HttpMethod.POST),
+                any(HttpEntity.class), eq(String.class));
     }
 
     @Test

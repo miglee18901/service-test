@@ -18,11 +18,13 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 public class ExecutionInfoService {
@@ -34,6 +36,7 @@ public class ExecutionInfoService {
     private final ObjectMapper objectMapper;
     private final TaskExecutor taskExecutor;
     private final ExecuteVimProperties executeVimProperties;
+    private final TransactionTemplate transactionTemplate;
     private final int handleTestCaseMin10 = 10;
     private final long timeout = 300000L;
     private final long timeSleep = 1000L;
@@ -46,7 +49,8 @@ public class ExecutionInfoService {
             @Value("${app.execution-api.url}") String urlApiExecution,
             ObjectMapper objectMapper,
             @Qualifier("taskExecutor") TaskExecutor taskExecutor,
-            ExecuteVimProperties executeVimProperties) {
+            ExecuteVimProperties executeVimProperties,
+            PlatformTransactionManager transactionManager) {
         this.executionInfoRepository = executionInfoRepository;
         this.executionInfoHistoryService = executionInfoHistoryService;
         this.executionUserLogService = executionUserLogService;
@@ -55,27 +59,22 @@ public class ExecutionInfoService {
         this.objectMapper = objectMapper;
         this.taskExecutor = taskExecutor;
         this.executeVimProperties = executeVimProperties;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
     public BaseResponse listExecutionVim() {
         return new BaseResponse(200, "Get list execute vim success", executeVimProperties.getOptions());
     }
 
-    @Transactional
     public BaseResponse start(Long executionInfoId, UserDetails userDetails) {
-        ExecutionInfo findExecution = executionInfoRepository.findOne(executionInfoId);
-        if (findExecution == null) {
-            return new BaseResponse(HttpStatus.CONFLICT.value(), "Execution Info not exists", null);
-        }
-        if (findExecution.getExecutionElements() == null || findExecution.getExecutionElements().isEmpty()) {
-            return new BaseResponse(HttpStatus.CONFLICT.value(), "You must add at least 1 execution element", null);
-        }
-        if (Integer.valueOf(1).equals(findExecution.getState())) {
-            return new BaseResponse(HttpStatus.CONFLICT.value(), "You can't start this execution", null);
+        // The remote API updates the same row, so commit the local writes before calling it.
+        BaseResponse preparation = Objects.requireNonNull(
+                transactionTemplate.execute(status -> prepareStart(executionInfoId)),
+                "Start preparation must return a response");
+        if (preparation.getStatus() != HttpStatus.OK.value()) {
+            return preparation;
         }
 
-        Long executionInfoHistoryId = executionInfoHistoryService.checkOldExecutionHistory(findExecution);
-        executionInfoRepository.updateStartExecutionTime(findExecution.getId());
         Map<String, Object> responseAPI;
         ResponseEntity<String> response;
         try {
@@ -102,14 +101,32 @@ public class ExecutionInfoService {
                 ExecutionUploadTask task = new ExecutionUploadTask(executionInfo, executionInfoRepository, handleTestCaseMin10, timeout, timeSleep);
                 taskExecutor.execute(task);
 
-                Map<String, String> mapResult = new LinkedHashMap<>();
-                mapResult.put("executionInfoHistoryId", String.valueOf(executionInfoHistoryId));
-                mapResult.put("maxExecutionHistory", String.valueOf(executionInfoHistoryService.getMaxExecutionHistory()));
-                return new BaseResponse(HttpStatus.OK.value(), "Start successfully !", mapResult);
+                return preparation;
             } else {
                 return new BaseResponse(HttpStatus.CONFLICT.value(), "Start fail !", null);
             }
         }
         return new BaseResponse(HttpStatus.OK.value(), "Call API error, please try again!", null);
+    }
+
+    private BaseResponse prepareStart(Long executionInfoId) {
+        ExecutionInfo execution = executionInfoRepository.findOne(executionInfoId);
+        if (execution == null) {
+            return new BaseResponse(HttpStatus.CONFLICT.value(), "Execution Info not exists", null);
+        }
+        if (execution.getExecutionElements() == null || execution.getExecutionElements().isEmpty()) {
+            return new BaseResponse(HttpStatus.CONFLICT.value(), "You must add at least 1 execution element", null);
+        }
+        if (Integer.valueOf(1).equals(execution.getState())) {
+            return new BaseResponse(HttpStatus.CONFLICT.value(), "You can't start this execution", null);
+        }
+
+        Long historyId = executionInfoHistoryService.checkOldExecutionHistory(execution);
+        executionInfoRepository.updateStartExecutionTime(execution.getId());
+
+        Map<String, String> result = new LinkedHashMap<>();
+        result.put("executionInfoHistoryId", String.valueOf(historyId));
+        result.put("maxExecutionHistory", String.valueOf(executionInfoHistoryService.getMaxExecutionHistory()));
+        return new BaseResponse(HttpStatus.OK.value(), "Start successfully !", result);
     }
 }
